@@ -47,7 +47,24 @@ export function setupSketchWorkspace(client) {
   let previewUrl = '';
   let loading = false;
 
+  const trace=document.createElement('div');trace.hidden=true;
+  const instructions=document.createElement('p');instructions.textContent='Calibra el ancho real de la imagen completa (cm), selecciona un tipo y arrastra sobre el plano para marcar un mueble.';
+  const scale=document.createElement('input');scale.type='number';scale.min='1';scale.max='1600';scale.placeholder='Ancho real de imagen en cm';
+  const kind=document.createElement('select');for(const [v,t] of [['base','Gabinete bajo'],['upper','Gabinete alto'],['island','Isla'],['appliance','Electrodoméstico']])kind.add(new Option(t,v));
+  const board=document.createElement('canvas');board.style.cssText='width:100%;height:auto;touch-action:none;background:white';
+  const note=document.createElement('p');trace.append(instructions,scale,kind,board,note);reference.after(trace);
+  let start=null;
+  function paintTrace(rect){if(!image.naturalWidth)return;board.width=image.naturalWidth;board.height=image.naturalHeight;const ctx=board.getContext('2d');ctx.drawImage(image,0,0);if(rect){ctx.strokeStyle='#16803b';ctx.lineWidth=Math.max(2,board.width/250);ctx.strokeRect(...rect);}}
+  image.addEventListener('load',()=>{trace.hidden=false;paintTrace();});
+  function pos(e){const b=board.getBoundingClientRect();return [Math.max(0,Math.min(board.width,(e.clientX-b.left)*board.width/b.width)),Math.max(0,Math.min(board.height,(e.clientY-b.top)*board.height/b.height))];}
+  board.onpointerdown=e=>{if(!scale.valueAsNumber||!scale.checkValidity()){note.textContent='Introduce el ancho real de la imagen primero.';return;}start=pos(e);board.setPointerCapture(e.pointerId);};
+  board.onpointermove=e=>{if(start){const [x,z]=pos(e);paintTrace([start[0],start[1],x-start[0],z-start[1]]);}};
+  board.onpointercancel=()=>{start=null;paintTrace();};
+  board.onpointerup=e=>{if(!start)return;const [x,z]=pos(e),s=scale.valueAsNumber/board.width;const item={type:kind.value,x:Math.min(x,start[0])*s,z:Math.min(z,start[1])*s,width:Math.abs(x-start[0])*s,depth:Math.abs(z-start[1])*s,y:kind.value==='upper'?145:0,height:kind.value==='upper'?70:88};start=null;const existing=model.read()?.layoutModules||[];if(item.width<4||item.depth<4||existing.length>=24){note.textContent='Área demasiado pequeña o límite de 24 módulos.';return;}model.applyLayout([...existing,item],true);note.textContent='Mueble agregado al modelo. Revisa las medidas y la escala.';};
+
+
   function showPlan() {
+    trace.hidden=true;start=null;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = plan ? URL.createObjectURL(plan.blob) : '';
     reference.hidden = !plan;
