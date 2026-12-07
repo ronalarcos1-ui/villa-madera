@@ -1,6 +1,6 @@
 import {applyPlanVision} from './plan-vision.js?v=interpretar';
 import {maxPlanSize, planTypes, planExtension, makePlanPackage} from './plan-package.js';
-import {setupKitchenModel} from './kitchen-model.js?v=studio3d3';
+import {setupKitchenModel} from './kitchen-model.js?v=studio3d4';
 
 const storeName = 'drafts';
 
@@ -115,13 +115,13 @@ export function setupSketchWorkspace(client) {
     }
     plan = {name: file.name, blob: file.slice(0, file.size, planTypes[format])};
     showPlan();
-    model.activate();
+    model.startEmpty();
     const imported = plan;
     const active = () => !!account && plan === imported;
     save.disabled = true;
     download.disabled = true;
     await applyPlanVision(client, new File([imported.blob], imported.name, {type: imported.blob.type}), model, active, message => {
-      status.textContent = message;
+      status.textContent = message + (model.read()?.emptyLayout ? ' Agrega muebles manualmente usando las medidas del plano.' : '');
     });
     if (active()) {
       save.disabled = false;
