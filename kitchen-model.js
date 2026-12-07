@@ -22,8 +22,13 @@ const sides = [
   {points: [1, 5, 6, 2], normal: [1, 0, 0]}
 ];
 
-export function setupKitchenModel() {
-  const section = document.getElementById('kitchenModel');
+export function setupKitchenModel(container) {
+  let section = document.getElementById('kitchenModel');
+  if (container) {
+    const template = document.getElementById('kitchenModelTemplate');
+    section = template.content.firstElementChild.cloneNode(true);
+    container.append(section);
+  }
   const canvas = section.querySelector('canvas');
   const context = canvas.getContext('2d');
   const controls = Object.fromEntries([...section.querySelectorAll('[data-model]')].map(input => [input.dataset.model, input]));

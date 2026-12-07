@@ -44,11 +44,11 @@ input[type="color"]{height:42px;padding:4px}
 #retiredProductList button{width:auto}
 #retireProduct{background:#fff;color:#822e24;border-color:#bb8078}
 #catalogAction:empty{display:none}
-#kitchenModel{margin:12px 0;padding:12px;background:#f5f2e9;border-radius:8px}
-#kitchenModel h3{margin:0 0 6px}
-#kitchenModel canvas{display:block;width:100%;height:240px;background:#fff;border-radius:8px}
+.kitchen-model{margin:12px 0;padding:12px;background:#f5f2e9;border-radius:8px}
+.kitchen-model h3{margin:0 0 6px}
+.kitchen-model canvas{display:block;width:100%;height:240px;background:#fff;border-radius:8px}
 .kitchen-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:0 12px}
-#kitchenModel input[type=color]{height:42px}
+.kitchen-model input[type=color]{height:42px}
 </style><header><a href="./">← Villa Madera</a></header><main><h1>Administración</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><p id="ownerOnly" hidden>Esta cuenta no tiene acceso a la administración de Villa Madera.</p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="orders">Cotizaciones y pedidos</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><div class="design-heading"><h2>Editor visual</h2><button id="newProduct" type="button">Nueva ficha</button></div><p id="catalogAction" role="status"></p>
 <details id="retiredProducts">
   <summary>Fichas retiradas</summary>
@@ -128,6 +128,16 @@ input[type="color"]{height:42px;padding:4px}
       <label>Nombre<input id="productName" required></label>
       <label>Categoría<input id="productCategory" required></label>
       <label>Descripción del producto<textarea id="productDescription" rows="4"></textarea></label>
+      <div class="order-plans">
+        <label for="productPlans">Planos del trabajo (opcional)</label>
+        <p id="productPlansHelp">Adjunta uno o varios PDF, JPG, PNG o WebP de hasta 20 MB cada uno.</p>
+        <button id="productPlansImport" type="button">Importar plano</button>
+        <input id="productPlans" type="file" hidden multiple accept=".pdf,.jpg,.jpeg,.png,.webp" aria-describedby="productPlansHelp">
+        <p id="productPlansStatus" role="status"></p>
+        <ul id="productPendingPlans" aria-label="Planos por subir" hidden></ul>
+        <ul id="productSavedPlans" aria-label="Planos guardados" hidden></ul>
+      </div>
+      <div id="productModel"></div>
       <label>Medidas<input id="productDimensions" placeholder="Ej. 120 × 60 × 75 cm"></label>
       <label>Materiales<input id="productMaterials"></label>
       <label>Acabados y colores<input id="productColors"></label>
@@ -141,6 +151,18 @@ input[type="color"]{height:42px;padding:4px}
         <p id="productFileStatus" role="status"></p>
       </div>
       <label>Enlace HTTPS de la foto (opcional)<input id="productImage" type="text" inputmode="url" placeholder="https://…"></label>
+      <div class="order-plans">
+        <label for="renderImage">Imagen de presentación (opcional)</label>
+        <p>Sube un render o una imagen para destacarla en el catálogo.</p>
+        <div class="image-import">
+          <button id="renderImport" type="button">Importar imagen de presentación</button>
+          <button id="renderCancel" type="button" hidden>Quitar selección</button>
+          <input id="renderFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+          <p id="renderFileStatus" role="status"></p>
+        </div>
+        <img id="renderPreview" class="image-preview" alt="Vista previa de la imagen de presentación" hidden>
+        <input id="renderImage" type="text" inputmode="url" placeholder="Enlace HTTPS de la imagen">
+      </div>
       <button id="saveProduct">Guardar producto</button>
       <button id="retireProduct" type="button" hidden>Retirar del catálogo</button>
     </fieldset>
@@ -164,8 +186,21 @@ input[type="color"]{height:42px;padding:4px}
         <ul id="orderPendingPlans" aria-label="Planos por subir" hidden></ul>
         <ul id="orderSavedPlans" aria-label="Planos guardados" hidden></ul>
       </div>
-      <section id="kitchenModel" aria-labelledby="kitchenModelHeading" hidden>
-        <h3 id="kitchenModelHeading">Modelo 3D · Cocina en L</h3>
+      <div id="orderModel"></div>
+      <label>Estado<select name="status">
+        <option value="quote">Cotización</option><option value="confirmed">Confirmado</option>
+        <option value="production">En fabricación</option><option value="delivered">Entregado</option><option value="cancelled">Cancelado</option>
+      </select></label>
+      <label>Total acordado en COP (opcional)<input name="total" type="number" min="0" max="999999999999.99" step="0.01"></label>
+      <label>Anticipos y pagos recibidos en COP<input name="paid" type="number" min="0" max="999999999999.99" step="0.01" value="0" required></label>
+      <button>Guardar registro</button>
+    </fieldset>
+    <button id="closeOrder" type="button">Cerrar</button>
+  </form>
+</dialog>
+<template id="kitchenModelTemplate">
+      <section class="kitchen-model" aria-label="Modelo 3D de cocina en L" hidden>
+        <h3>Modelo 3D · Cocina en L</h3>
         <p>Usa el plano como referencia y ajusta las medidas en centímetros.</p>
         <canvas role="img" aria-label="Vista 3D de la cocina en L"></canvas>
         <label>Girar vista<input data-model="angle" type="range" min="0" max="360" value="325"></label>
@@ -180,18 +215,8 @@ input[type="color"]{height:42px;padding:4px}
           <label>Color del mesón<input data-model="counterColor" type="color" value="#eee7da"></label>
         </div>
       </section>
-      <label>Estado<select name="status">
-        <option value="quote">Cotización</option><option value="confirmed">Confirmado</option>
-        <option value="production">En fabricación</option><option value="delivered">Entregado</option><option value="cancelled">Cancelado</option>
-      </select></label>
-      <label>Total acordado en COP (opcional)<input name="total" type="number" min="0" max="999999999999.99" step="0.01"></label>
-      <label>Anticipos y pagos recibidos en COP<input name="paid" type="number" min="0" max="999999999999.99" step="0.01" value="0" required></label>
-      <button>Guardar registro</button>
-    </fieldset>
-    <button id="closeOrder" type="button">Cerrar</button>
-  </form>
-</dialog>
-<script src="storefront-design.js?v=orders"></script><script type="module">import{setupOrderTracking}from'./order-tracking.js?v=model3d';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
+</template>
+<script src="storefront-design.js?v=orders"></script><script type="module">import{setupOrderTracking}from'./order-tracking.js?v=productplans';import{setupKitchenModel}from'./kitchen-model.js?v=fichas';import{setupPlanFiles}from'./plan-files.js';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
 let refreshVersion = 0;
 let userId = null;
 
@@ -299,7 +324,7 @@ function loadDesign(settings) {
   for (const picker of Object.values(designImages)) picker.refresh();
   e('wa').value = settings.whatsapp || '';
   e('designFields').disabled = false;
-  if (!frame.hasAttribute('src')) frame.src = './index.html?preview=1&version=retirar';
+  if (!frame.hasAttribute('src')) frame.src = './index.html?preview=1&version=presentacion';
   preview();
 }
 
@@ -422,18 +447,24 @@ e('settings').onsubmit = async event => {
 const productDialog = e('productDialog');
 const productStatus = e('productStatus');
 const productFields = e('productFields');
-const productColumns = 'id,name,category,description,price,image,dimensions,materials,colors,stock_quantity';
+const productColumns = 'id,name,category,description,price,image,dimensions,materials,colors,stock_quantity,presentation_image';
 let productId = null;
 let creatingProduct = false;
 let originalImage = '';
 let savingProduct = false;
 const productPhoto = imagePicker('product', 'productImage', 'productPhoto');
+const renderImage = imagePicker('render', 'renderImage', 'renderPreview');
+const productModel = setupKitchenModel(e('productModel'));
+const productPlans = setupPlanFiles(s, 'villa-ficha-plans', 'product', productModel,
+  id => productDialog.open && productId === id && !e('owner').hidden);
 
 e('newProduct').addEventListener('click', () => openProduct());
 e('closeProduct').addEventListener('click', () => productDialog.close());
 productDialog.addEventListener('cancel', event => { if (savingProduct) event.preventDefault(); });
 productDialog.addEventListener('close', () => {
   productPhoto.clear();
+  renderImage.clear();
+  productPlans.reset();
   productId = null;
 });
 
@@ -445,7 +476,9 @@ async function openProduct(id) {
   productFields.disabled = !creatingProduct;
   e('retireProduct').hidden = creatingProduct;
   e('productForm').reset();
+  productPlans.reset();
   productPhoto.clear();
+  renderImage.clear();
   e('productHeading').textContent = creatingProduct ? 'Nueva ficha de producto' : 'Editar producto';
   e('saveProduct').textContent = creatingProduct ? 'Publicar ficha' : 'Guardar producto';
   productStatus.textContent = creatingProduct ? '' : 'Cargando producto…';
@@ -456,7 +489,10 @@ async function openProduct(id) {
   }
   e('closeProduct').focus();
   try {
-    const {data, error} = await s.from('products').select(productColumns).eq('id', id).single();
+    const [{data, error}, model] = await Promise.all([
+      s.from('products').select(productColumns).eq('id', id).single(),
+      s.from('product_plan_models').select('model').eq('product_id', id).maybeSingle()
+    ]);
     if (productId !== id || !productDialog.open) return;
     if (error || !data) throw error || new Error();
     e('productName').value = data.name;
@@ -469,10 +505,15 @@ async function openProduct(id) {
     e('productStock').value = data.stock_quantity ?? '';
     originalImage = data.image ?? '';
     e('productImage').value = originalImage;
+    e('renderImage').value = data.presentation_image ?? '';
     productPhoto.refresh();
+    renderImage.refresh();
     productStatus.textContent = '';
     productFields.disabled = false;
     e('productName').focus();
+    if (model.error) productStatus.textContent = 'No se pudo cargar el modelo 3D guardado.';
+    else productModel.reset(model.data?.model);
+    productPlans.load(id);
   } catch {
     if (productId === id) productStatus.textContent = 'No se pudo cargar el producto. Cierra esta ventana e inténtalo de nuevo.';
   }
@@ -489,6 +530,9 @@ e('productForm').onsubmit = async event => {
   event.preventDefault();
   if (!productId || savingProduct || e('owner').hidden) return;
   const file = productPhoto.file;
+  const renderFile = renderImage.file;
+  const renderLink = e('renderImage').value.trim();
+  const presentation = httpsImage(renderLink);
   const imageInput = e('productImage').value.trim();
   const image = httpsImage(imageInput);
   const name = e('productName').value.trim();
@@ -501,7 +545,13 @@ e('productForm').onsubmit = async event => {
     productStatus.textContent = 'El enlace de la foto debe empezar por https://.';
     return;
   }
+  if (!renderFile && renderLink && !presentation) {
+    productStatus.textContent = 'Pega un enlace HTTPS válido para la imagen de presentación.';
+    e('renderImage').focus();
+    return;
+  }
   const changes = {
+    presentation_image: presentation || null,
     name, category, image: image || (imageInput === originalImage ? originalImage : null) || null,
     description: e('productDescription').value.trim(),
     dimensions: e('productDimensions').value.trim() || null,
@@ -512,12 +562,14 @@ e('productForm').onsubmit = async event => {
   };
   if (Number.isNaN(changes.price)) changes.price = null;
 
+  const model = productModel.read();
   savingProduct = true;
   productFields.disabled = true;
   e('closeProduct').disabled = true;
   productStatus.textContent = file ? 'Subiendo foto y guardando…' : 'Guardando…';
   try {
     if (file) changes.image = await uploadImage(productId, file);
+    if (renderFile) changes.presentation_image = await uploadImage(productId + '/presentacion', renderFile);
     const table = s.from('products');
     const request = creatingProduct
       ? table.upsert({id: productId, active: true, ...changes})
@@ -534,6 +586,23 @@ e('productForm').onsubmit = async event => {
     originalImage = data.image ?? '';
     e('productImage').value = originalImage;
     productPhoto.clear();
+    e('renderImage').value = data.presentation_image ?? '';
+    renderImage.clear();
+    if (model || productPlans.hasPending()) {
+      productStatus.textContent = 'Guardando planos y modelo 3D…';
+      try {
+        if (model) {
+          const {error: modelError} = await s.from('product_plan_models').upsert({product_id: productId, model});
+          if (modelError) throw modelError;
+        }
+        await productPlans.upload(productId);
+        await productPlans.load(productId);
+        if (productPlans.hasPending()) throw new Error();
+      } catch {
+        productStatus.textContent = 'La ficha se guardó. Quedan planos o cambios 3D pendientes. Pulsa Guardar producto para reintentar.';
+        return;
+      }
+    }
     productStatus.textContent = 'Producto guardado y publicado.';
   } catch (error) {
     productStatus.textContent = 'No se pudo guardar el producto. ' + (error.message || 'Inténtalo de nuevo.');
@@ -624,7 +693,6 @@ e('retiredProducts').addEventListener('toggle', () => {
 
 const tabs = document.querySelectorAll('[data-tab]');
 const orderTracking = setupOrderTracking(s);
-e('orderPlansImport').addEventListener('click', () => e('orderPlans').click());
 function selectTab(id) {
   for (const item of tabs) {
     const selected = item.dataset.tab === id;

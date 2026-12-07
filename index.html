@@ -63,6 +63,7 @@ button:disabled{opacity:.55;cursor:default}
   #brand{font-size:clamp(24px,7.5vw,36px)}
   .nav-actions{grid-column:1 / -1;grid-row:2}
 }
+#catalog .presentation-label{margin:8px 0 0;color:#49613d;font-size:.85rem;font-weight:650}
 </style><header class="store-header">
   <nav aria-label="Tienda">
     <div class="store-logo">
@@ -131,13 +132,23 @@ async function get(path) {
 function productCard(product) {
   const card = document.createElement('article');
   const name = product.name || 'Mueble';
-  if (/^https:\/\//i.test(product.image || '')) {
+  const photo = storefrontDesign.httpsImage(product.image);
+  const presentation = storefrontDesign.httpsImage(product.presentation_image);
+  if (photo || presentation) {
     const image = document.createElement('img');
     image.alt = name;
     image.loading = 'lazy';
-    image.addEventListener('error', () => image.remove(), {once: true});
-    image.src = product.image;
+    const label = document.createElement('p');
+    label.className = 'presentation-label';
+    label.textContent = 'Vista de diseño';
+    image.addEventListener('error', () => {
+      label.remove();
+      if (photo && image.src !== photo) image.src = photo;
+      else image.remove();
+    });
+    image.src = presentation || photo;
     card.append(image);
+    if (presentation) card.append(label);
   }
 
   const hasPrice = product.price != null && String(product.price).trim() !== '' &&
