@@ -10,8 +10,8 @@ const messages = {
 
 
 async function localPlan(file,model,active,report){
-  if(!file.type.startsWith('image/'))return false;
-  const img=await createImageBitmap(file);
+  let img;
+  if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){report('Preparando PDF para reconocimiento local…');const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';const doc=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;try{const page=await doc.getPage(1);const v=page.getViewport({scale:1});const viewport=page.getViewport({scale:Math.min(2,1600/Math.max(v.width,v.height))});const pageCanvas=document.createElement('canvas');pageCanvas.width=Math.ceil(viewport.width);pageCanvas.height=Math.ceil(viewport.height);await page.render({canvasContext:pageCanvas.getContext('2d'),viewport}).promise;img=await createImageBitmap(pageCanvas);}finally{await doc.destroy();}}else if(file.type.startsWith('image/'))img=await createImageBitmap(file);else return false;
   const canvas=document.createElement('canvas'),s=Math.min(1,1000/Math.max(img.width,img.height));
   canvas.width=Math.round(img.width*s);canvas.height=Math.round(img.height*s);
   const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);img.close();
@@ -23,7 +23,7 @@ async function localPlan(file,model,active,report){
   if(!active()||!rects.length)return false;
   const dialog=document.createElement('dialog');const title=document.createElement('p');title.textContent='Se detectaron '+rects.length+' contornos rectangulares. Selecciona únicamente los que correspondan a muebles (no paredes, textos ni símbolos).';dialog.append(title);
   const preview=document.createElement('canvas');preview.width=w;preview.height=h;preview.style.cssText='width:100%;max-height:45vh;object-fit:contain';dialog.append(preview);const pc=preview.getContext('2d');
-  const scale=document.createElement('input');scale.type='number';scale.min='1';scale.max='1600';scale.placeholder='Ancho real de toda la imagen (cm)';dialog.append(scale);
+  const scale=document.createElement('input');scale.type='number';scale.min='1';scale.max='1600';scale.placeholder='Ancho real de toda la imagen (cm)';dialog.append(scale);const read=document.createElement('button');read.type='button';read.textContent='Leer medidas del plano';const detected=document.createElement('div');dialog.append(read,detected);read.onclick=async()=>{read.disabled=true;detected.textContent='Leyendo texto…';let worker;try{const lib=await import('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/+esm');worker=await lib.createWorker('eng');const result=await worker.recognize(canvas);const raw=result.data.text;detected.textContent='Texto detectado (verifica unidades y cotas): '+raw.slice(0,1500);if(!raw.trim())detected.textContent='No se encontraron medidas legibles.';}catch{detected.textContent='No se pudo cargar el lector de texto.';}finally{if(worker)await worker.terminate();read.disabled=false;}};
   const choices=rects.slice(0,24).map((r,i)=>{const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';const kind=document.createElement('select');for(const [v,t] of [['base','Gabinete bajo'],['upper','Gabinete alto'],['island','Isla'],['appliance','Electrodoméstico']])kind.add(new Option(t,v));label.append(check,' Contorno '+(i+1)+' ',kind);dialog.append(label);return {r,check,kind};});
   const paint=()=>{pc.drawImage(canvas,0,0);pc.font='bold 14px sans-serif';choices.forEach(({r,check},i)=>{pc.strokeStyle=check.checked?'#008000':'#d06000';pc.lineWidth=2;pc.strokeRect(r.left,r.top,r.right-r.left,r.bottom-r.top);pc.fillStyle=pc.strokeStyle;pc.fillText(String(i+1),r.left+2,r.top+15);});};choices.forEach(x=>x.check.onchange=paint);paint();
   const ok=document.createElement('button'),cancel=document.createElement('button');ok.textContent='Generar 3D seleccionado';cancel.textContent='Cancelar';dialog.append(ok,cancel);dialog.style.cssText='max-width:min(90vw,700px);max-height:85vh;overflow:auto';document.body.append(dialog);
@@ -46,12 +46,13 @@ export async function applyPlanVision(client, file, model, active, report) {
     }
     if (!model.applyLayout(data?.modules, data?.estimated)) {
       report(messages.unsupported);
+      await localPlan(file,model,active,report);
       return;
     }
     report(data.estimated
       ? 'Modelo generado con medidas estimadas. Revisa los tamaños antes de guardarlo.'
       : 'Modelo generado. Revisa las medidas y posiciones antes de guardarlo.');
   } catch {
-    if (active()) report('No se pudo analizar el plano. Puedes usarlo como referencia.');
+    if (active()) {report('Intentando reconocimiento local…');try{if(!await localPlan(file,model,active,report)&&active())report('No se identificaron muebles con suficiente claridad. Usa el trazado manual.');}catch{if(active())report('No se pudo analizar el plano localmente. Usa el trazado manual.');}}
   }
 }
