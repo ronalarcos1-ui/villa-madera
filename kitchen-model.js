@@ -83,7 +83,7 @@ export function setupKitchenModel(container) {
         const camera=new T.PerspectiveCamera(42,1,0.1,10000);
         const orbit=new OrbitControls(camera,renderer.domElement);
         const group=new T.Group(); scene.add(group);
-        scene.add(new T.HemisphereLight(0xffffff,0xb8b2aa,2.0));
+        scene.add(new T.HemisphereLight(0xffffff,0xb8b2aa,1.6)); const fill=new T.DirectionalLight(0xe6efff,0.65);fill.position.set(-300,250,300);scene.add(fill);
         const sun=new T.DirectionalLight(0xfffaf3,2.0);
         sun.position.set(400,700,500); sun.castShadow=true;
         Object.assign(sun.shadow.camera,{left:-1800,right:1800,top:1800,bottom:-1800,far:4000});
@@ -127,7 +127,7 @@ export function setupKitchenModel(container) {
     const {T,group,camera,orbit,render}=engine;
     for(const child of [...group.children]){group.remove(child);child.geometry.dispose();child.material.map?.dispose();child.material.dispose();}
     for(const b of boxes){
-      const material=new T.MeshStandardMaterial({color:new T.Color(b.color).lerp(new T.Color('#c7bfb3'),0.12),roughness:b.material==='steel'?0.28:0.7,metalness:b.material==='steel'?0.65:0});
+      const material=new T.MeshStandardMaterial({color:new T.Color(b.color).lerp(new T.Color('#c7bfb3'),0.12),roughness:b.material==='steel'?0.32:b.material==='glass'?0.22:0.62,metalness:b.material==='steel'?0.35:0});
       const texture=finishTexture(finishes[b.material]?.texture);
       if(texture){const softened=document.createElement('canvas');softened.width=256;softened.height=256;const tc=softened.getContext('2d');tc.fillStyle='#ffffff';tc.fillRect(0,0,256,256);tc.globalAlpha=0.22;tc.drawImage(texture,0,0,256,256);material.map=new T.CanvasTexture(softened);material.map.colorSpace=T.SRGBColorSpace;material.map.anisotropy=Math.min(8,engine.renderer.capabilities.getMaxAnisotropy());}
       const mesh=new T.Mesh(new T.BoxGeometry(b.w,b.h,b.d),material);
@@ -392,6 +392,9 @@ export function setupKitchenModel(container) {
     draw();
   }
 
+  const auditButton=document.createElement('button');auditButton.type='button';auditButton.textContent='Revisar calidad del modelo';section.append(auditButton);
+  auditButton.onclick=()=>{const issues=[], structural=new Set(['base','upper','drawers','shelves','glasscabinet','oven','microwave','appliance','island']);for(let i=0;i<layoutModules.length;i++){const a=layoutModules[i];if(a.width<10||a.depth<10||a.height<10){if(structural.has(a.type))issues.push('Módulo '+(i+1)+': dimensión inusualmente pequeña.');}for(let j=i+1;j<layoutModules.length;j++){const b=layoutModules[j];if(!structural.has(a.type)||!structural.has(b.type))continue;const overlap=(p,l)=>Math.min(a[p]+a[l],b[p]+b[l])-Math.max(a[p],b[p]);if(overlap('x','width')>2&&overlap('y','height')>2&&overlap('z','depth')>2)issues.push('Posible colisión entre '+(i+1)+' y '+(j+1)+'.');}}
+  const d=document.createElement('dialog');d.style.cssText='max-width:90vw;max-height:75vh;overflow:auto';const h=document.createElement('h3');h.textContent='Control geométrico';d.append(h);for(const line of ['Módulos: '+layoutModules.length,estimated?'Medidas estimadas: confirmar cotas originales.':'Verifica las cotas originales.',...(issues.length?issues:['Sin colisiones volumétricas detectadas entre muebles.']),'Esta revisión no comprueba elementos ausentes del dibujo.']){const p=document.createElement('p');p.textContent=line;d.append(p);}const b=document.createElement('button');b.textContent='Cerrar';b.onclick=()=>d.close();d.append(b);d.onclose=()=>d.remove();document.body.append(d);d.showModal();};
   function applyLayout(modules, inferred) {
     const normalized = normalizeModules(modules);
     if (!normalized.length) return false;
