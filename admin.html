@@ -791,9 +791,46 @@ e('retiredProducts').addEventListener('toggle', () => {
 });
 
 const tabs = document.querySelectorAll('[data-tab]');
+async function accountingPanel(id,host,p){
+ const money=n=>Number(n).toLocaleString('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:2});
+ const add=(tag,t,parent=host)=>{const a=document.createElement(tag);a.textContent=t;parent.append(a);return a;};
+ const fetchAll=async table=>{let rows=[];for(let i=0;;i+=500){const {data,error}=await s.from(table).select('*').order('id').range(i,i+499);if(error)throw error;rows.push(...data);if(data.length<500)return rows;}};
+ p.textContent='Cargando registros…';const [records,orders]=await Promise.all([fetchAll('records'),fetchAll('order_tracking')]);if(host.closest('section').hidden||e('owner').hidden)return;
+ const meta=r=>{try{return JSON.parse(r.notes)||{}}catch{return {}}};
+ const active=records.filter(r=>r.status!=='void');const materials=active.filter(r=>r.kind==='material'&&meta(r).vm==='stock');
+ const uses=active.filter(r=>r.kind==='material'&&meta(r).vm==='use');
+ const cash=active.filter(r=>['ingreso','egreso'].includes(r.kind));
+ const stock=r=>Number(meta(r).quantity)-uses.filter(u=>meta(u).material===r.id).reduce((a,u)=>a+Number(meta(u).quantity),0);
+ const sum=rows=>rows.reduce((a,r)=>a+Number(r.amount||0),0);
+ const form=document.createElement('form');host.append(form);
+ const field=(label,name,type='text',opts=[])=>{const l=add('label',label,form);const x=document.createElement(type==='select'?'select':'input');x.name=name;x.required=true;if(type==='select'){for(const [v,t] of opts)x.add(new Option(t,v));}else{x.type=type;if(type==='number'){x.min='0.000001';x.step='any';}}l.append(x);return x;};
+ const projects=orders.filter(o=>!['cancelled','quote'].includes(o.status)).map(o=>[o.id,o.customer+' · '+o.details.slice(0,60)]);
+ const save=fn=>{const b=add('button','Guardar registro',form);form.onsubmit=async ev=>{ev.preventDefault();b.disabled=true;try{const row=fn(Object.fromEntries(new FormData(form)));const {error}=await s.from('records').insert(row);if(error)throw error;await businessPanel(id);}catch(err){p.textContent=err.message;b.disabled=false;}};};
+ const row=(t)=>add('p',t);
+ if(id==='inventory'){
+ p.textContent='Existencias por lote. El consumo se registra en Costos y ganancias.';
+ for(const m of materials)row(m.name+' · Disponible: '+stock(m)+' '+meta(m).unit+' · Costo unitario: '+money(m.amount));
+ field('Material o lote','name');field('Cantidad inicial','quantity','number');field('Unidad (ej. lámina, metro, unidad)','unit');field('Costo unitario COP','cost','number');
+ save(v=>({kind:'material',name:v.name,amount:Number(v.cost),status:'active',notes:JSON.stringify({vm:'stock',quantity:Number(v.quantity),unit:v.unit})}));
+ }else if(id==='finance'){
+ p.textContent='Caja registrada manualmente: '+money(sum(cash.filter(r=>r.kind==='ingreso'))-sum(cash.filter(r=>r.kind==='egreso')))+'. Los anticipos de Pedidos se muestran aparte y no se suman automáticamente.';
+ row('Pagos registrados en pedidos: '+money(orders.filter(o=>o.status!=='cancelled').reduce((a,o)=>a+Number(o.paid||0),0)));
+ for(const r of cash)row((r.kind==='ingreso'?'+ ':'− ')+money(r.amount)+' · '+r.name);
+ field('Movimiento','kind','select',[['ingreso','Ingreso'],['egreso','Egreso']]);field('Concepto','name');field('Valor COP','amount','number');field('Proyecto (opcional)','project','select',[['','Sin proyecto'],...projects]).required=false;
+ save(v=>({kind:v.kind,name:v.name,amount:Number(v.amount),status:'active',notes:JSON.stringify({vm:'cash',project:v.project})}));
+ }else{
+ p.textContent='Margen estimado por pedido confirmado: valor acordado menos materiales consumidos y egresos directos vinculados. No equivale a caja ni utilidad neta fiscal.';
+ for(const o of orders.filter(o=>projects.some(x=>x[0]===o.id))){const cost=sum(uses.filter(r=>meta(r).project===o.id))+sum(cash.filter(r=>r.kind==='egreso'&&meta(r).project===o.id));row(o.customer+' · Venta '+(o.total==null?'sin definir':money(o.total))+' · Costo '+money(cost)+' · Margen '+(o.total==null?'pendiente':money(Number(o.total)-cost))+' · Por cobrar '+(o.total==null?'pendiente':money(Number(o.total)-Number(o.paid||0))));}
+ if(!projects.length||!materials.length){form.remove();row('Registra un pedido confirmado y un lote de material para asignar consumos.');return;}
+ field('Proyecto','project','select',projects);field('Lote de material','material','select',materials.filter(m=>stock(m)>0).map(m=>[m.id,m.name+' · '+stock(m)+' '+meta(m).unit]));field('Cantidad consumida','quantity','number');
+ save(v=>{const m=materials.find(x=>x.id===v.material);const q=Number(v.quantity);if(!m||q<=0||q>stock(m))throw Error('Cantidad superior a existencias disponibles');return {kind:'material',name:m.name,amount:q*Number(m.amount),status:'active',notes:JSON.stringify({vm:'use',material:m.id,project:v.project,quantity:q})};});
+ }
+}
+
 async function businessPanel(id){
  const host=e(id)?.querySelector('[data-business-content]');if(!host)return;
  host.replaceChildren();const p=document.createElement('p');host.append(p);
+ if(['inventory','finance','costs'].includes(id)){await accountingPanel(id,host,p);return;}
  if(id==='overview'||id==='catalog'){
  p.textContent='Cargando…';const {data,error}=await s.from('products').select('id,name,active,stock_quantity,price');if(error){p.textContent=error.message;return;}
  p.textContent=id==='overview'?'Productos registrados: '+data.length+' · Publicados: '+data.filter(x=>x.active).length:'Productos registrados: '+data.length;
