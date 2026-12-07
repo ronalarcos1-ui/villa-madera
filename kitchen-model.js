@@ -329,7 +329,7 @@ export function setupKitchenModel(container) {
 
   function read() {
     if (section.hidden) return null;
-    const model = {};
+    const model = {emptyLayout};
     for (const [name, [fallback, min, max]] of Object.entries(dimensions)) {
       const value = controls[name].valueAsNumber;
       model[name] = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
@@ -350,6 +350,7 @@ export function setupKitchenModel(container) {
   }
 
   function reset(model = null) {
+    emptyLayout=model?.emptyLayout===true;
     selected = '';
     if(engine) engine.initialized=false;
     layoutModules = normalizeModules(model?.layoutModules);
@@ -387,9 +388,22 @@ export function setupKitchenModel(container) {
     const normalized = normalizeModules(modules);
     if (!normalized.length) return false;
     const current = read() || {};
-    reset({...current, partFinishes:{}, layoutModules:normalized, layoutEstimated:inferred === true});
+    reset({...current, emptyLayout:false, partFinishes:{}, layoutModules:normalized, layoutEstimated:inferred === true});
     return true;
   }
+
+
+  const manual=document.createElement('div');manual.style.cssText='padding:10px;background:white;border-radius:8px';
+  const type=document.createElement('select');for(const [id,name] of Object.entries(moduleTypes))type.add(new Option(name,id));
+  const fields={};for(const [key,label,value] of [['x','Posición X',0],['z','Posición Z',0],['y','Elevación',0],['width','Ancho',60],['depth','Fondo',60],['height','Alto',88]]){const l=document.createElement('label');l.textContent=label+' (cm)';const i=document.createElement('input');i.type='number';i.min=moduleLimits[key][0];i.max=moduleLimits[key][1];i.value=value;i.step='any';l.append(i);fields[key]=i;manual.append(l);}
+  const heading=document.createElement('h4');heading.textContent='Agregar módulos personalizados';manual.prepend(heading,type);
+  const add=document.createElement('button');add.type='button';add.textContent='Agregar mueble';manual.append(add);
+  const remove=document.createElement('button');remove.type='button';remove.textContent='Eliminar módulo seleccionado';manual.append(remove);
+  const msg=document.createElement('p');manual.append(msg);section.append(manual);
+  add.onclick=()=>{if(layoutModules.length>=24){msg.textContent='Máximo 24 módulos.';return;}const item={type:type.value,...Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,i.valueAsNumber]))};if(!normalizeModules([item]).length||Object.values(fields).some(i=>!i.checkValidity())){msg.textContent='Revisa las medidas.';return;}applyLayout([...layoutModules,item],true);msg.textContent='Mueble agregado.';};
+  remove.onclick=()=>{if(selectedModule<0){msg.textContent='Selecciona un módulo en la lista de piezas.';return;}const next=layoutModules.filter((_,i)=>i!==selectedModule);if(next.length)applyLayout(next,true);else startEmpty();msg.textContent='Módulo eliminado.';};
+  let emptyLayout=false;
+  function startEmpty(){reset({});emptyLayout=true;layoutModules=[];section.querySelector('h3').textContent='Modelo personalizado · agrega muebles';draw();}
 
   function activate() {
     if (section.hidden) {
@@ -459,6 +473,9 @@ export function setupKitchenModel(container) {
     const lowerHeight = 88;
     const upperBottom = Math.max(116, totalHeight - 72);
     const moduleNames = new Map();
+    if (emptyLayout && !layoutModules.length) {
+      lastBoxes=[]; context.clearRect(0,0,width,height); context.fillStyle='#554';context.font='16px system-ui';context.fillText('Agrega muebles para construir tu plano',15,35); if(engine){for(const child of [...engine.group.children]){engine.group.remove(child);child.geometry.dispose();child.material.map?.dispose();child.material.dispose();}engine.render();} return;
+    }
     if (layoutModules.length) {
       for (const [index, item] of layoutModules.entries()) {
         const {x,y,z,width,height,depth,type} = item;
@@ -666,7 +683,7 @@ export function setupKitchenModel(container) {
   });
   refreshMaterialControls();
   new ResizeObserver(draw).observe(canvas);
-  return {read, reset, activate, applyLayout};
+  return {read, reset, activate, applyLayout, startEmpty};
 }
 +Math.round(area*Math.max(0,Number(price.value)||0)).toLocaleString('es-CO')+' COP. No incluye herrajes, desperdicio, mano de obra ni módulos macizos sin despiece. Verificar antes de fabricar.';table.replaceChildren();for(const x of all){const p=document.createElement('p');p.textContent=x.name+' · '+x.d.map(v=>v.toFixed(1)).join(' × ')+' cm'+(x.solid?' · módulo sin despiece':'');table.append(p);}}
   action('Exportar piezas CSV',()=>{const csv=['Pieza;Largo cm;Ancho cm;Espesor cm;Estado',...rows().map(x=>[x.name,...x.d.map(v=>v.toFixed(2)),x.solid?'Modulo sin despiece':'Tablero estimado'].join(';'))].join('\n');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='villa-madera-piezas.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);});
