@@ -53,6 +53,73 @@ export function setupKitchenModel(container) {
   const canvas = section.querySelector('canvas');
   const context = canvas.getContext('2d');
   const surfaces = createSurfaceRenderer();
+  const realButton = document.createElement('button');
+  realButton.type = 'button';
+  realButton.textContent = 'Vista 3D real';
+  const realHost = document.createElement('div');
+  realHost.hidden = true;
+  realHost.style.cssText = 'height:clamp(320px,55vw,650px);position:relative;background:#eee8dd;border-radius:10px;overflow:hidden';
+  canvas.before(realButton,realHost);
+  let engine = null, realActive = false, loading = false;
+  realButton.addEventListener('click', async () => {
+    if (loading) return;
+    if (realActive) {
+      realActive=false; realHost.hidden=true; canvas.hidden=false;
+      realButton.textContent='Vista 3D real'; draw(); return;
+    }
+    loading=true; realButton.disabled=true;
+    try {
+      if (!engine) {
+        const T=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/+esm');
+        const {OrbitControls}=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js/+esm');
+        const renderer=new T.WebGLRenderer({antialias:true});
+        renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+        renderer.shadowMap.enabled=true;
+        renderer.shadowMap.type=T.PCFSoftShadowMap;
+        renderer.toneMapping=T.ACESFilmicToneMapping;
+        const scene=new T.Scene();
+        scene.background=new T.Color('#eee8dd');
+        const camera=new T.PerspectiveCamera(42,1,0.1,10000);
+        const orbit=new OrbitControls(camera,renderer.domElement);
+        const group=new T.Group(); scene.add(group);
+        scene.add(new T.HemisphereLight(0xffffff,0x776655,2.3));
+        const sun=new T.DirectionalLight(0xfff4df,3);
+        sun.position.set(400,700,500); sun.castShadow=true;
+        Object.assign(sun.shadow.camera,{left:-1800,right:1800,top:1800,bottom:-1800,far:4000});
+        sun.shadow.mapSize.set(2048,2048); scene.add(sun);
+        realHost.append(renderer.domElement);
+        const render=()=>{if(!realActive||!realHost.clientWidth)return; const w=realHost.clientWidth,h=realHost.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);};
+        orbit.addEventListener('change',render);
+        new ResizeObserver(render).observe(realHost);
+        engine={T,renderer,scene,camera,orbit,group,render,initialized:false};
+      }
+      realActive=true; realHost.hidden=false; realButton.textContent='Volver al visor clásico'; draw(); canvas.hidden=true; engine.render();
+    } catch(error) {
+      realActive=false; realHost.hidden=true; canvas.hidden=false;
+      realButton.textContent='Reintentar vista 3D'; console.warn('Vista 3D no disponible',error);
+    } finally {loading=false;realButton.disabled=false;}
+  });
+  function updateReal(boxes) {
+    if (!realActive || !engine || !boxes.length) return;
+    const {T,group,camera,orbit,render}=engine;
+    for(const child of [...group.children]){group.remove(child);child.geometry.dispose();child.material.map?.dispose();child.material.dispose();}
+    for(const b of boxes){
+      const material=new T.MeshStandardMaterial({color:b.color,roughness:b.material==='steel'?0.28:0.7,metalness:b.material==='steel'?0.65:0});
+      const texture=finishTexture(finishes[b.material]?.texture);
+      if(texture){material.map=new T.CanvasTexture(texture);material.map.colorSpace=T.SRGBColorSpace;}
+      const mesh=new T.Mesh(new T.BoxGeometry(b.w,b.h,b.d),material);
+      mesh.position.set(b.x+b.w/2,b.y+b.h/2,b.z+b.d/2);
+      if(b.hinge){const dx=mesh.position.x-b.hinge.x,dz=mesh.position.z-b.hinge.z,a=b.hinge.angle;mesh.position.x=b.hinge.x+dx*Math.cos(a)-dz*Math.sin(a);mesh.position.z=b.hinge.z+dx*Math.sin(a)+dz*Math.cos(a);mesh.rotation.y=-a;}
+      mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+    }
+    const bounds=new T.Box3().setFromObject(group), center=bounds.getCenter(new T.Vector3()), size=bounds.getSize(new T.Vector3());
+    const span=Math.max(size.x,size.y,size.z,50);
+    const floor=new T.Mesh(new T.PlaneGeometry(span*3,span*3),new T.MeshStandardMaterial({color:0xc9bca9,roughness:0.95}));
+    floor.rotation.x=-Math.PI/2;floor.position.set(center.x,-0.5,center.z);floor.receiveShadow=true;group.add(floor);
+    if(!engine.initialized){orbit.target.copy(center);camera.position.copy(center).add(new T.Vector3(span*1.4,span*1.05,span*1.5));orbit.update();engine.initialized=true;}
+    render();
+  }
+
   const controls = Object.fromEntries([...section.querySelectorAll('[data-model]')].map(input => [input.dataset.model, input]));
 
   const inspect = section.querySelector('[data-inspect-part]');
@@ -265,6 +332,7 @@ export function setupKitchenModel(container) {
 
   function reset(model = null) {
     selected = '';
+    if(engine) engine.initialized=false;
     layoutModules = normalizeModules(model?.layoutModules);
     estimated = model?.layoutEstimated === true;
     if (layoutNote) {
@@ -314,8 +382,8 @@ export function setupKitchenModel(container) {
   function draw() {
     const model = read();
     if (!model || !context) return;
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
+    const width = realActive ? realHost.clientWidth : canvas.clientWidth;
+    const height = realActive ? realHost.clientHeight : canvas.clientHeight;
     if (!width || !height) return;
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * pixelRatio);
@@ -335,6 +403,7 @@ export function setupKitchenModel(container) {
       -y * lift + (x * sin + z * cos) * tilt,
       y * tilt + (x * sin + z * cos) * lift
     ];
+    const realBoxes = [];
     const faces = [];
     const vertices = [];
     const pieces = new Map();
@@ -342,6 +411,7 @@ export function setupKitchenModel(container) {
     function box(x, y, z, w, h, d, color, material, part, hinge) {
       const customized = Object.hasOwn(partFinishes, part) ? partFinishes[part] : null;
       if (customized) ({color, material} = customized);
+      if(w>0&&h>0&&d>0) realBoxes.push({x,y,z,w,h,d,color,material,hinge});
       const rotate = ([px,py,pz]) => hinge ? [
         px*Math.cos(hinge.angle) - pz*Math.sin(hinge.angle), py,
         px*Math.sin(hinge.angle) + pz*Math.cos(hinge.angle)
@@ -485,6 +555,7 @@ export function setupKitchenModel(container) {
 
     }
 
+    updateReal(realBoxes);
     const options = [...pieces.keys()];
     if (!pieces.has(selected)) selected = '';
     if (inspect && (options.length !== partNames.length || options.some((name, i) => name !== partNames[i]))) {
