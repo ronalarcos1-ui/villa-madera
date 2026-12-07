@@ -132,7 +132,7 @@ input[type="color"]{height:42px;padding:4px}
 </section>
 <section class="panel" id="sketch" hidden>
   <h2>Bocetos 3D</h2>
-  <p>Importa un plano como referencia o ajusta directamente el modelo de cocina en L. El borrador se guarda en este navegador.</p>
+  <p>Importa un plano para generar una distribución editable o empieza con el modelo de cocina en L. El borrador se guarda en este navegador.</p>
   <label>Nombre del boceto <input id="sketchTitle" maxlength="120" placeholder="Ej. Cocina para cotizar"></label>
   <div class="sketch-actions">
     <button id="sketchImport" type="button" disabled>Importar plano</button>
@@ -245,6 +245,7 @@ input[type="color"]{height:42px;padding:4px}
 <template id="kitchenModelTemplate">
       <section class="kitchen-model" aria-label="Modelo 3D de cocina en L" hidden>
         <h3>Modelo 3D · Cocina en L</h3>
+        <p data-layout-note hidden></p>
         <p>Arrastra para girar la vista, usa Mayús y arrastra para desplazarla, y haz clic en una pieza para editarla. Usa la rueda sobre el visor activo para acercar o alejar.</p>
         <div class="model-views" role="group" aria-label="Vistas del modelo">
           <button type="button" data-view="perspective" aria-pressed="true">Perspectiva</button>
@@ -264,6 +265,14 @@ input[type="color"]{height:42px;padding:4px}
             <div class="kitchen-controls">
               <label>Material de la pieza<select data-piece-material></select></label>
               <label>Color de la pieza<input data-piece-color type="color"></label>
+            </div>
+            <div data-module-editor class="kitchen-controls" hidden>
+              <label>Ancho (cm)<input data-module-size="width" type="number" min="4" max="1200" step="any"></label>
+              <label>Fondo (cm)<input data-module-size="depth" type="number" min="4" max="1200" step="any"></label>
+              <label>Alto (cm)<input data-module-size="height" type="number" min="1" max="400" step="any"></label>
+              <label>Posición horizontal (cm)<input data-module-size="x" type="number" min="0" max="1600" step="any"></label>
+              <label>Posición en el fondo (cm)<input data-module-size="z" type="number" min="0" max="1600" step="any"></label>
+              <label>Elevación (cm)<input data-module-size="y" type="number" min="0" max="400" step="any"></label>
             </div>
             <button data-door-toggle type="button" hidden>Abrir puerta</button>
             <button data-piece-reset type="button">Usar acabado general</button>
@@ -298,7 +307,7 @@ input[type="color"]{height:42px;padding:4px}
         </details>
       </section>
 </template>
-<script src="storefront-design.js?v=orders"></script><script type="module">import{setupSketchWorkspace}from'./sketch-workspace.js?v=biblioteca';import{setupOrderTracking}from'./order-tracking.js?v=biblioteca';import{setupKitchenModel}from'./kitchen-model.js?v=biblioteca';import{setupPlanFiles}from'./plan-files.js?v=descargar';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const authParams = new URLSearchParams(location.hash.slice(1));
+<script src="storefront-design.js?v=orders"></script><script type="module">import{setupSketchWorkspace}from'./sketch-workspace.js?v=interpretar';import{setupOrderTracking}from'./order-tracking.js?v=interpretar';import{setupKitchenModel}from'./kitchen-model.js?v=interpretar';import{setupPlanFiles}from'./plan-files.js?v=interpretar';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const authParams = new URLSearchParams(location.hash.slice(1));
 const expiredRecoveryLink = authParams.get('error_code') === 'otp_expired';
 const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
 let refreshVersion = 0;
@@ -783,7 +792,7 @@ e('retiredProducts').addEventListener('toggle', () => {
 
 const tabs = document.querySelectorAll('[data-tab]');
 const orderTracking = setupOrderTracking(s);
-const sketchWorkspace = setupSketchWorkspace();
+const sketchWorkspace = setupSketchWorkspace(s);
 function selectTab(id) {
   for (const item of tabs) {
     const selected = item.dataset.tab === id;

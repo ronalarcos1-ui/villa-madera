@@ -1,3 +1,4 @@
+import {applyPlanVision} from './plan-vision.js?v=interpretar';
 import {maxPlanSize, planTypes, planExtension, readPlanPackage} from './plan-package.js';
 
 export function setupPlanFiles(client, bucket, prefix, kitchenModel, isOpen) {
@@ -64,11 +65,13 @@ export function setupPlanFiles(client, bucket, prefix, kitchenModel, isOpen) {
     const version = ++importVersion;
     const errors = [];
     let modelRestored = false;
+    let reference;
     importing = true;
     importButton.disabled = true;
     for (const file of files) {
       if (planExtension(file.name) !== 'vmplano') {
-        if (!queueFile(file)) errors.push(file.name);
+        if (queueFile(file)) reference ??= pendingPlans.at(-1);
+        else errors.push(file.name);
         continue;
       }
       if (modelRestored) {
@@ -87,14 +90,23 @@ export function setupPlanFiles(client, bucket, prefix, kitchenModel, isOpen) {
       }
     }
 
-    importing = false;
-    importButton.disabled = false;
     renderPendingPlans();
     if (pendingPlans.length) kitchenModel.activate();
-    planStatus.textContent = [
-      modelRestored ? 'Boceto importado. Guarda para conservar los ajustes.' : '',
-      errors.length ? 'No se pudieron importar: ' + errors.join(', ') : ''
-    ].filter(Boolean).join(' ');
+    const report = message => {
+      planStatus.textContent = [
+        message,
+        errors.length ? 'No se pudieron importar: ' + errors.join(', ') : ''
+      ].filter(Boolean).join(' ');
+    };
+    report(modelRestored ? 'Boceto importado. Guarda para conservar los ajustes.' : '');
+    if (reference && !modelRestored) {
+      const file = new File([reference.file], reference.file.name, {type: reference.contentType});
+      await applyPlanVision(client, file, kitchenModel,
+        () => version === importVersion && pendingPlans.includes(reference), report);
+    }
+    if (version !== importVersion) return;
+    importing = false;
+    importButton.disabled = false;
   });
 
   async function downloadPlan(id, objectName, button) {

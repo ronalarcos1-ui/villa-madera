@@ -1,5 +1,6 @@
+import {applyPlanVision} from './plan-vision.js?v=interpretar';
 import {maxPlanSize, planTypes, planExtension, makePlanPackage} from './plan-package.js';
-import {setupKitchenModel} from './kitchen-model.js?v=biblioteca';
+import {setupKitchenModel} from './kitchen-model.js?v=interpretar';
 
 const storeName = 'drafts';
 
@@ -28,7 +29,7 @@ async function draftTransaction(mode, action) {
   }
 }
 
-export function setupSketchWorkspace() {
+export function setupSketchWorkspace(client) {
   const element = id => document.getElementById(id);
   const input = element('sketchPlan');
   const importButton = element('sketchImport');
@@ -103,7 +104,7 @@ export function setupSketchWorkspace() {
   }
 
   importButton.addEventListener('click', () => input.click());
-  input.addEventListener('change', () => {
+  input.addEventListener('change', async () => {
     const file = input.files[0];
     input.value = '';
     if (!account || !file) return;
@@ -115,7 +116,17 @@ export function setupSketchWorkspace() {
     plan = {name: file.name, blob: file.slice(0, file.size, planTypes[format])};
     showPlan();
     model.activate();
-    status.textContent = 'Plano abierto como referencia. Ajusta el modelo y guarda tu borrador.';
+    const imported = plan;
+    const active = () => !!account && plan === imported;
+    save.disabled = true;
+    download.disabled = true;
+    await applyPlanVision(client, new File([imported.blob], imported.name, {type: imported.blob.type}), model, active, message => {
+      status.textContent = message;
+    });
+    if (active()) {
+      save.disabled = false;
+      download.disabled = false;
+    }
   });
   image.addEventListener('error', () => { image.hidden = true; });
 

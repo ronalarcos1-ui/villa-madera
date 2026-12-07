@@ -25,6 +25,24 @@ const sides = [
   {points: [1, 5, 6, 2], normal: [1, 0, 0]}
 ];
 
+const moduleTypes = {
+  base:'Gabinete bajo', upper:'Gabinete alto', island:'Isla',
+  sink:'Lavaplatos', cooktop:'Cubierta de cocción', appliance:'Electrodoméstico'
+};
+const moduleLimits = {
+  x:[0,1600], z:[0,1600], y:[0,400], width:[4,1200], depth:[4,1200], height:[1,400]
+};
+
+function normalizeModules(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0,24).filter(item => item && Object.hasOwn(moduleTypes, item.type) &&
+    Object.keys(moduleLimits).every(key => Number.isFinite(item[key]))).map(item => ({
+      type:item.type,
+      ...Object.fromEntries(Object.entries(moduleLimits).map(([key,[min,max]]) =>
+        [key, Math.min(max, Math.max(min, item[key]))]))
+    }));
+}
+
 export function setupKitchenModel(container) {
   let section = document.getElementById('kitchenModel');
   if (container) {
@@ -52,6 +70,21 @@ export function setupKitchenModel(container) {
   let finishes = {...builtInFinishes};
   let retired = new Set();
   let partFinishes = {};
+  let layoutModules = [];
+  let estimated = false;
+  const layoutNote = section.querySelector('[data-layout-note]');
+  const moduleEditor = section.querySelector('[data-module-editor]');
+  const moduleControls = [...(moduleEditor?.querySelectorAll('[data-module-size]') ?? [])];
+  let selectedModule = -1;
+
+  for (const input of moduleControls) {
+    input.addEventListener('change', () => {
+      if (selectedModule < 0 || !Number.isFinite(input.valueAsNumber)) return;
+      const [min,max] = moduleLimits[input.dataset.moduleSize];
+      layoutModules[selectedModule][input.dataset.moduleSize] = Math.max(min, Math.min(max,input.valueAsNumber));
+      draw();
+    });
+  }
   const manager = section.querySelector('[data-material-manager]');
   const managementList = manager?.querySelector('[data-library-material]');
   const toggleMaterial = manager?.querySelector('[data-library-toggle]');
@@ -223,11 +256,24 @@ export function setupKitchenModel(container) {
     model.partFinishes = partFinishes;
     model.customMaterials = Object.fromEntries(Object.entries(finishes).filter(([id]) => id.startsWith('custom-')));
     model.retiredMaterials = [...retired];
+    if (layoutModules.length) {
+      model.layoutModules = layoutModules.map(module => ({...module}));
+      model.layoutEstimated = estimated;
+    }
     return model;
   }
 
   function reset(model = null) {
     selected = '';
+    layoutModules = normalizeModules(model?.layoutModules);
+    estimated = model?.layoutEstimated === true;
+    if (layoutNote) {
+      layoutNote.textContent = estimated ? 'Medidas estimadas a partir del plano. Revísalas antes de fabricar.' : '';
+      layoutNote.hidden = !layoutModules.length || !estimated;
+    }
+    const heading = section.querySelector('h3');
+    heading.textContent = layoutModules.length ? 'Modelo 3D · Distribución del plano' : 'Modelo 3D · Cocina en L';
+    for (const name of Object.keys(dimensions)) controls[name].closest('label').hidden = layoutModules.length > 0;
     ({finishes, retired} = restoreMaterialLibrary(model));
     if (libraryStatus) libraryStatus.textContent = '';
     partFinishes = Object.fromEntries(Object.entries(model?.partFinishes ?? {}).filter(([, finish]) =>
@@ -248,6 +294,14 @@ export function setupKitchenModel(container) {
     controls.counterColor.value = model?.counterColor || finishes.quartz.color;
     controls.angle.value = 325;
     draw();
+  }
+
+  function applyLayout(modules, inferred) {
+    const normalized = normalizeModules(modules);
+    if (!normalized.length) return false;
+    const current = read() || {};
+    reset({...current, partFinishes:{}, layoutModules:normalized, layoutEstimated:inferred === true});
+    return true;
   }
 
   function activate() {
@@ -315,98 +369,121 @@ export function setupKitchenModel(container) {
     const upperDepth = depth * 0.55;
     const lowerHeight = 88;
     const upperBottom = Math.max(116, totalHeight - 72);
-    box(0, 0, 0, length, 7, depth-5, '#4e3c2e', model.cabinetMaterial, 'Zócalo principal');
-    box(length-depth+5, 0, depth-5, depth-5, 7, returnLength-depth+5, '#4e3c2e', model.cabinetMaterial, 'Zócalo de retorno');
-    function cabinet(x, y, z, w, h, d, returned, part, openTop = false) {
-      const panel = 2;
-      const pieces = [[x,y,z,w,panel,d], [x,y+h*0.48,z,w,panel,d]];
-      if (!openTop) pieces.push([x,y+h-panel,z,w,panel,d]);
-      if (returned) {
-        pieces.push([x+w-panel,y,z,panel,h,d], [x,y,z,w,h,panel], [x,y,z+d-panel,w,h,panel]);
-      } else {
-        pieces.push([x,y,z,w,h,panel], [x,y,z,panel,h,d], [x+w-panel,y,z,panel,h,d]);
-      }
-      for (const dimensions of pieces) box(...dimensions, model.cabinetColor, model.cabinetMaterial, part);
-    }
-
-    cabinet(0, 7, 0, length, lowerHeight-7, depth, false, 'Gabinete bajo principal', true);
-    cabinet(length-depth, 7, depth, depth, lowerHeight-7, returnLength-depth, true, 'Gabinete bajo de retorno');
-    function surround(x, y, z, width, thickness, depth, opening, color, material, part) {
-      const {left, right, front, back} = opening;
-      box(x, y, z, left-x, thickness, depth, color, material, part);
-      box(right, y, z, x+width-right, thickness, depth, color, material, part);
-      box(left, y, z, right-left, thickness, back-z, color, material, part);
-      box(left, y, front, right-left, thickness, z+depth-front, color, material, part);
-    }
-
-    const sinkWidth = Math.min(52, (length-depth)*0.58);
-    const sinkX = (length-depth-sinkWidth)*0.48;
-    const sinkZ = 8;
-    const sinkDepth = depth-15;
-    const sinkCutout = {left:sinkX, right:sinkX+sinkWidth, back:sinkZ, front:sinkZ+sinkDepth};
-    const rim = 1.5;
-    const bowl = {left:sinkCutout.left+rim, right:sinkCutout.right-rim,
-      back:sinkCutout.back+rim, front:sinkCutout.front-rim};
-    const counterTop = lowerHeight+4;
-    const bottom = lowerHeight-11;
-
-    // The slab has a true opening. The basin sits inside it instead of on a second slab.
-    surround(0, lowerHeight, 0, length, 4, depth+2, sinkCutout,
-      model.counterColor, model.counterMaterial, 'Mesón principal');
-    box(length-depth-2, lowerHeight, depth+2, depth+2, 4, returnLength-depth-2,
-      model.counterColor, model.counterMaterial, 'Mesón de retorno');
-
-    surround(sinkX, bottom, sinkZ, sinkWidth, counterTop+0.5-bottom, sinkDepth, bowl,
-      '#a3a9a6', 'steel', 'Lavaplatos');
-    box(bowl.left, bottom, bowl.back, bowl.right-bowl.left, 1, bowl.front-bowl.back,
-      '#535e60', 'steel', 'Interior del lavaplatos');
-    const faucetX = sinkX+sinkWidth/2;
-    box(faucetX, counterTop, 4, 2.2, 22, 2.2, '#b4bbba', 'steel', 'Grifo');
-    box(faucetX, counterTop+21, 6.2, 2.2, 2.2, 12, '#b4bbba', 'steel', 'Salida del grifo');
-
-    const cookLength = Math.min(56, returnLength-depth-8);
-    const cookZ = (returnLength+depth-cookLength)/2;
-    const cookWidth = depth-9;
-    box(length-depth+4, 92, cookZ, cookWidth, 1.6, cookLength, '#252929', 'glass', 'Cubierta de cocción');
-    for (let row = 0; row < 2; row++) {
-      for (let column = 0; column < 2; column++) {
-        box(length-depth+6 + row*cookWidth/2, 93.6, cookZ+2+column*cookLength/2,
-          cookWidth/2-4, 0.7, cookLength/2-4, '#464846', 'glass',
-          'Zona de cocción ' + (row*2+column+1));
-      }
-    }
-
-    function fronts(run, start, baseY, doorHeight, at, returned) {
-      const count = Math.max(1, Math.round(run / 52));
-      const unit = run / count;
-      for (let i = 0; i < count; i++) {
-        const position = start + i * unit + 1;
-        const panelY = baseY + 3;
-        const part = 'Puerta ' + (baseY > lowerHeight ? 'alta' : 'baja') +
-          (returned ? ' de retorno ' : ' principal ') + (i+1);
-        const handle = 'Tirador · ' + part.toLowerCase();
-        const hinge = openDoors.has(part) ? {
-          x: returned ? at : position,
-          z: returned ? position : at,
-          angle: Math.PI*0.44
-        } : null;
-        if (returned) {
-          box(at-2, panelY, position, 2, doorHeight, unit-2, model.cabinetColor, model.cabinetMaterial, part, hinge);
-          box(at-4, panelY+doorHeight*0.68, position+7, 2.2, 2.5, 11, finishes.hardware.color, 'hardware', handle, hinge);
-        } else {
-          box(position, panelY, at, unit-2, doorHeight, 2, model.cabinetColor, model.cabinetMaterial, part, hinge);
-          box(position+7, panelY+doorHeight*0.68, at+2, 11, 2.5, 2.2, finishes.hardware.color, 'hardware', handle, hinge);
+    const moduleNames = new Map();
+    if (layoutModules.length) {
+      for (const [index, item] of layoutModules.entries()) {
+        const {x,y,z,width,height,depth,type} = item;
+        const name = moduleTypes[type] + ' ' + (index+1);
+        moduleNames.set(name, index);
+        const fixture = {sink:'steel', cooktop:'glass', appliance:'steel'}[type];
+        if (fixture) {
+          box(x,y,z,width,height,depth,finishes[fixture].color,fixture,name);
+          continue;
+        }
+        const top = type !== 'upper';
+        const bodyHeight = top ? Math.max(1,height-3) : height;
+        box(x,y,z,width,bodyHeight,depth,model.cabinetColor,model.cabinetMaterial,name);
+        if (top && height > 3) {
+          const counter = 'Mesón · ' + name;
+          moduleNames.set(counter,index);
+          box(x-1,y+bodyHeight,z-1,width+2,3,depth+2,model.counterColor,model.counterMaterial,counter);
         }
       }
-    }
+    } else {
+      box(0, 0, 0, length, 7, depth-5, '#4e3c2e', model.cabinetMaterial, 'Zócalo principal');
+      box(length-depth+5, 0, depth-5, depth-5, 7, returnLength-depth+5, '#4e3c2e', model.cabinetMaterial, 'Zócalo de retorno');
+      function cabinet(x, y, z, w, h, d, returned, part, openTop = false) {
+        const panel = 2;
+        const pieces = [[x,y,z,w,panel,d], [x,y+h*0.48,z,w,panel,d]];
+        if (!openTop) pieces.push([x,y+h-panel,z,w,panel,d]);
+        if (returned) {
+          pieces.push([x+w-panel,y,z,panel,h,d], [x,y,z,w,h,panel], [x,y,z+d-panel,w,h,panel]);
+        } else {
+          pieces.push([x,y,z,w,h,panel], [x,y,z,panel,h,d], [x+w-panel,y,z,panel,h,d]);
+        }
+        for (const dimensions of pieces) box(...dimensions, model.cabinetColor, model.cabinetMaterial, part);
+      }
 
-    fronts(length-depth, 0, 4, 76, depth, false);
-    fronts(returnLength-depth, depth, 4, 76, length-depth, true);
-    const upperHeight = totalHeight - upperBottom;
-    cabinet(0, upperBottom, 0, length, upperHeight, upperDepth, false, 'Gabinete alto principal');
-    cabinet(length-upperDepth, upperBottom, upperDepth, upperDepth, upperHeight, returnLength-upperDepth, true, 'Gabinete alto de retorno');
-    fronts(length-upperDepth, 0, upperBottom, upperHeight-6, upperDepth, false);
-    fronts(returnLength-upperDepth, upperDepth, upperBottom, upperHeight-6, length-upperDepth, true);
+      cabinet(0, 7, 0, length, lowerHeight-7, depth, false, 'Gabinete bajo principal', true);
+      cabinet(length-depth, 7, depth, depth, lowerHeight-7, returnLength-depth, true, 'Gabinete bajo de retorno');
+      function surround(x, y, z, width, thickness, depth, opening, color, material, part) {
+        const {left, right, front, back} = opening;
+        box(x, y, z, left-x, thickness, depth, color, material, part);
+        box(right, y, z, x+width-right, thickness, depth, color, material, part);
+        box(left, y, z, right-left, thickness, back-z, color, material, part);
+        box(left, y, front, right-left, thickness, z+depth-front, color, material, part);
+      }
+
+      const sinkWidth = Math.min(52, (length-depth)*0.58);
+      const sinkX = (length-depth-sinkWidth)*0.48;
+      const sinkZ = 8;
+      const sinkDepth = depth-15;
+      const sinkCutout = {left:sinkX, right:sinkX+sinkWidth, back:sinkZ, front:sinkZ+sinkDepth};
+      const rim = 1.5;
+      const bowl = {left:sinkCutout.left+rim, right:sinkCutout.right-rim,
+        back:sinkCutout.back+rim, front:sinkCutout.front-rim};
+      const counterTop = lowerHeight+4;
+      const bottom = lowerHeight-11;
+
+      // The slab has a true opening. The basin sits inside it instead of on a second slab.
+      surround(0, lowerHeight, 0, length, 4, depth+2, sinkCutout,
+        model.counterColor, model.counterMaterial, 'Mesón principal');
+      box(length-depth-2, lowerHeight, depth+2, depth+2, 4, returnLength-depth-2,
+        model.counterColor, model.counterMaterial, 'Mesón de retorno');
+
+      surround(sinkX, bottom, sinkZ, sinkWidth, counterTop+0.5-bottom, sinkDepth, bowl,
+        '#a3a9a6', 'steel', 'Lavaplatos');
+      box(bowl.left, bottom, bowl.back, bowl.right-bowl.left, 1, bowl.front-bowl.back,
+        '#535e60', 'steel', 'Interior del lavaplatos');
+      const faucetX = sinkX+sinkWidth/2;
+      box(faucetX, counterTop, 4, 2.2, 22, 2.2, '#b4bbba', 'steel', 'Grifo');
+      box(faucetX, counterTop+21, 6.2, 2.2, 2.2, 12, '#b4bbba', 'steel', 'Salida del grifo');
+
+      const cookLength = Math.min(56, returnLength-depth-8);
+      const cookZ = (returnLength+depth-cookLength)/2;
+      const cookWidth = depth-9;
+      box(length-depth+4, 92, cookZ, cookWidth, 1.6, cookLength, '#252929', 'glass', 'Cubierta de cocción');
+      for (let row = 0; row < 2; row++) {
+        for (let column = 0; column < 2; column++) {
+          box(length-depth+6 + row*cookWidth/2, 93.6, cookZ+2+column*cookLength/2,
+            cookWidth/2-4, 0.7, cookLength/2-4, '#464846', 'glass',
+            'Zona de cocción ' + (row*2+column+1));
+        }
+      }
+
+      function fronts(run, start, baseY, doorHeight, at, returned) {
+        const count = Math.max(1, Math.round(run / 52));
+        const unit = run / count;
+        for (let i = 0; i < count; i++) {
+          const position = start + i * unit + 1;
+          const panelY = baseY + 3;
+          const part = 'Puerta ' + (baseY > lowerHeight ? 'alta' : 'baja') +
+            (returned ? ' de retorno ' : ' principal ') + (i+1);
+          const handle = 'Tirador · ' + part.toLowerCase();
+          const hinge = openDoors.has(part) ? {
+            x: returned ? at : position,
+            z: returned ? position : at,
+            angle: Math.PI*0.44
+          } : null;
+          if (returned) {
+            box(at-2, panelY, position, 2, doorHeight, unit-2, model.cabinetColor, model.cabinetMaterial, part, hinge);
+            box(at-4, panelY+doorHeight*0.68, position+7, 2.2, 2.5, 11, finishes.hardware.color, 'hardware', handle, hinge);
+          } else {
+            box(position, panelY, at, unit-2, doorHeight, 2, model.cabinetColor, model.cabinetMaterial, part, hinge);
+            box(position+7, panelY+doorHeight*0.68, at+2, 11, 2.5, 2.2, finishes.hardware.color, 'hardware', handle, hinge);
+          }
+        }
+      }
+
+      fronts(length-depth, 0, 4, 76, depth, false);
+      fronts(returnLength-depth, depth, 4, 76, length-depth, true);
+      const upperHeight = totalHeight - upperBottom;
+      cabinet(0, upperBottom, 0, length, upperHeight, upperDepth, false, 'Gabinete alto principal');
+      cabinet(length-upperDepth, upperBottom, upperDepth, upperDepth, upperHeight, returnLength-upperDepth, true, 'Gabinete alto de retorno');
+      fronts(length-upperDepth, 0, upperBottom, upperHeight-6, upperDepth, false);
+      fronts(returnLength-upperDepth, upperDepth, upperBottom, upperHeight-6, length-upperDepth, true);
+
+    }
 
     const options = [...pieces.keys()];
     if (!pieces.has(selected)) selected = '';
@@ -453,6 +530,15 @@ export function setupKitchenModel(container) {
     surfaces.draw(context, visibleFaces.map(face => ({...face, points: face.points.map(point)})), width, height, selected);
     if (detail && sample && detailText) {
       detail.hidden = !target;
+      selectedModule = moduleNames.get(selected) ?? -1;
+      if (moduleEditor) {
+        moduleEditor.hidden = selectedModule < 0;
+        if (selectedModule >= 0) {
+          for (const input of moduleControls) {
+            if (document.activeElement !== input) input.value = layoutModules[selectedModule][input.dataset.moduleSize];
+          }
+        }
+      }
       if (target) {
         const finish = finishes[target.material];
         detailText.textContent = selected + ' · ' + finish.name;
@@ -489,5 +575,5 @@ export function setupKitchenModel(container) {
   });
   refreshMaterialControls();
   new ResizeObserver(draw).observe(canvas);
-  return {read, reset, activate};
+  return {read, reset, activate, applyLayout};
 }
