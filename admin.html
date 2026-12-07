@@ -25,6 +25,11 @@ input[type="color"]{height:42px;padding:4px}
 #orderList li{padding:12px 0;border-bottom:1px solid #ddd4c4;overflow-wrap:anywhere}
 #orderList p{margin:6px 0;white-space:pre-line}
 #orderList button{width:auto}
+.image-import{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.image-import button{width:auto;margin:7px 0 0}
+.image-import p{flex-basis:100%;margin:0;overflow-wrap:anywhere}
+.image-import p:empty{display:none}
+.image-preview{display:block;max-width:100%;max-height:160px;object-fit:contain;margin:10px 0}
 .order-plans{margin:14px 0;padding:12px;border:1px dashed #a8987b;border-radius:8px;background:#faf7f0}
 .order-plans label{margin-top:0;font-weight:650}
 .order-plans p{margin:6px 0}
@@ -36,8 +41,26 @@ input[type="color"]{height:42px;padding:4px}
 </figure>
 <form id="settings">
   <fieldset id="designFields" disabled style="border:0;padding:0;margin:0;min-width:0">
-    <details><summary>Cambiar logo</summary><label>Enlace HTTPS del logo<input id="logo" type="url" pattern="https://.+" placeholder="https://…"></label></details>
-    <details><summary>Cambiar portada</summary><label>Enlace HTTPS de la portada<input id="cover" type="url" pattern="https://.+" placeholder="https://…"></label></details>
+    <details><summary>Cambiar logo</summary>
+      <div class="image-import">
+        <button id="logoImport" type="button">Importar logo</button>
+        <button id="logoCancel" type="button" hidden>Quitar selección</button>
+        <input id="logoFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <p id="logoFileStatus" role="status"></p>
+      </div>
+      <img id="logoPreview" class="image-preview" hidden alt="Vista previa de logo">
+      <label>O pegar un enlace HTTPS del logo<input id="logo" type="text" inputmode="url" placeholder="https://…"></label>
+    </details>
+    <details><summary>Cambiar portada</summary>
+      <div class="image-import">
+        <button id="coverImport" type="button">Importar portada</button>
+        <button id="coverCancel" type="button" hidden>Quitar selección</button>
+        <input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <p id="coverFileStatus" role="status"></p>
+      </div>
+      <img id="coverPreview" class="image-preview" hidden alt="Vista previa de portada">
+      <label>O pegar un enlace HTTPS de la portada<input id="cover" type="text" inputmode="url" placeholder="https://…"></label>
+    </details>
     <details><summary>Editar textos</summary>
       <label>Nombre comercial<input id="title" required maxlength="100"></label>
       <label>Título de portada<input id="heroTitle" required maxlength="150"></label>
@@ -91,7 +114,12 @@ input[type="color"]{height:42px;padding:4px}
       <label>Unidades disponibles (opcional)<input id="productStock" type="number" min="0" max="2147483647" step="1"></label>
       <label>Precio en pesos colombianos (opcional)<input id="productPrice" type="number" min="0" step="any"></label>
       <img id="productPhoto" hidden alt="Vista previa de la foto del producto">
-      <label>Subir foto desde tu dispositivo<input id="productFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <div class="image-import">
+        <button id="productImport" type="button">Importar foto</button>
+        <button id="productCancel" type="button" hidden>Quitar selección</button>
+        <input id="productFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <p id="productFileStatus" role="status"></p>
+      </div>
       <label>Enlace HTTPS de la foto (opcional)<input id="productImage" type="text" inputmode="url" placeholder="https://…"></label>
       <button>Guardar producto</button>
     </fieldset>
@@ -109,7 +137,8 @@ input[type="color"]{height:42px;padding:4px}
       <div class="order-plans">
         <label for="orderPlans">Planos del trabajo (opcional)</label>
         <p id="orderPlansHelp">Adjunta uno o varios PDF, JPG, PNG o WebP de hasta 20 MB cada uno.</p>
-        <input id="orderPlans" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" aria-describedby="orderPlansHelp">
+        <button id="orderPlansImport" type="button">Importar planos o fotos</button>
+        <input id="orderPlans" type="file" hidden multiple accept=".pdf,.jpg,.jpeg,.png,.webp" aria-describedby="orderPlansHelp">
         <p id="orderPlansStatus" role="status"></p>
         <ul id="orderPendingPlans" aria-label="Planos por subir" hidden></ul>
         <ul id="orderSavedPlans" aria-label="Planos guardados" hidden></ul>
@@ -125,7 +154,7 @@ input[type="color"]{height:42px;padding:4px}
     <button id="closeOrder" type="button">Cerrar</button>
   </form>
 </dialog>
-<script src="storefront-design.js?v=orders"></script><script type="module">import{setupOrderTracking}from'./order-tracking.js?v=plans';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}async function refresh(){const r=await s.auth.getUser();const u=r.data.user;e('login').hidden=!!u;e('account').hidden=!u;e('owner').hidden=true;e('owner').before(e('accountForms'));e('designFields').disabled=true;if(!u){orderTracking.clear();return}e('who').textContent=u.email;if(recovery)return;const a=await run(()=>s.rpc('vm_claim_owner'));if(a?.data===true){e('owner').hidden=false;const r=await run(()=>s.from('settings').select('*').eq('id',1).single());if(r?.data) loadDesign(r.data); else e('saveStatus').textContent='No se pudo cargar el diseño. Vuelve a iniciar sesión.'}else orderTracking.clear()}e('credentials').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.signInWithPassword({email:e('email').value,password:e('password').value}))){say('Sesión iniciada');await refresh()}};e('register').onclick=async()=>{if(!e('credentials').reportValidity())return;if(await run(()=>s.auth.signUp({email:e('email').value,password:e('password').value,options:{emailRedirectTo:redirect}}))){say('Revisa tu correo para verificar la cuenta');await refresh()}};e('forgot').onclick=async()=>{if(!e('email').reportValidity()||!e('email').value)return;if(await run(()=>s.auth.resetPasswordForEmail(e('email').value,{redirectTo:redirect})))say('Revisa tu correo para recuperar la contraseña')};e('change').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({email:e('newemail').value},{emailRedirectTo:redirect})))say('Confirma el cambio desde tu correo')};e('pass').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({password:e('newpass').value}))){recovery=false;say('Contraseña actualizada');await refresh()}};e('transfer').onsubmit=async ev=>{ev.preventDefault();if(!confirm('¿Transferir la propiedad y perder tus permisos?'))return;if(await run(()=>s.rpc('vm_transfer_owner',{new_email:e('target').value}))){say('Propiedad transferida');await refresh()}};e('logout').onclick=async()=>{await run(()=>s.auth.signOut());await refresh()};
+<script src="storefront-design.js?v=orders"></script><script type="module">import{setupOrderTracking}from'./order-tracking.js?v=plans';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}async function refresh(){const r=await s.auth.getUser();const u=r.data.user;e('login').hidden=!!u;e('account').hidden=!u;e('owner').hidden=true;e('owner').before(e('accountForms'));e('designFields').disabled=true;if(!u){orderTracking.clear();for(const picker of Object.values(designImages))picker.clear();return}e('who').textContent=u.email;if(recovery)return;const a=await run(()=>s.rpc('vm_claim_owner'));if(a?.data===true){e('owner').hidden=false;const r=await run(()=>s.from('settings').select('*').eq('id',1).single());if(r?.data) loadDesign(r.data); else e('saveStatus').textContent='No se pudo cargar el diseño. Vuelve a iniciar sesión.'}else orderTracking.clear()}e('credentials').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.signInWithPassword({email:e('email').value,password:e('password').value}))){say('Sesión iniciada');await refresh()}};e('register').onclick=async()=>{if(!e('credentials').reportValidity())return;if(await run(()=>s.auth.signUp({email:e('email').value,password:e('password').value,options:{emailRedirectTo:redirect}}))){say('Revisa tu correo para verificar la cuenta');await refresh()}};e('forgot').onclick=async()=>{if(!e('email').reportValidity()||!e('email').value)return;if(await run(()=>s.auth.resetPasswordForEmail(e('email').value,{redirectTo:redirect})))say('Revisa tu correo para recuperar la contraseña')};e('change').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({email:e('newemail').value},{emailRedirectTo:redirect})))say('Confirma el cambio desde tu correo')};e('pass').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({password:e('newpass').value}))){recovery=false;say('Contraseña actualizada');await refresh()}};e('transfer').onsubmit=async ev=>{ev.preventDefault();if(!confirm('¿Transferir la propiedad y perder tus permisos?'))return;if(await run(()=>s.rpc('vm_transfer_owner',{new_email:e('target').value}))){say('Propiedad transferida');await refresh()}};e('logout').onclick=async()=>{await run(()=>s.auth.signOut());await refresh()};
 const {defaults, httpsImage} = storefrontDesign;
 const frame = e('previewFrame');
 let savedDesign = {};
@@ -134,8 +163,8 @@ function collectDesign() {
   return {
     title: e('title').value.trim(),
     color: e('color').value,
-    logo: httpsImage(e('logo').value) || null,
-    cover: httpsImage(e('cover').value) || null,
+    logo: httpsImage(e('logo').value.trim()) || null,
+    cover: httpsImage(e('cover').value.trim()) || null,
     whatsapp: e('wa').value,
     design: {
       ...savedDesign,
@@ -165,6 +194,7 @@ function loadDesign(settings) {
   e('color').value = settings.color || '#52683c';
   e('logo').value = settings.logo || '';
   e('cover').value = settings.cover || '';
+  for (const picker of Object.values(designImages)) picker.refresh();
   e('wa').value = settings.whatsapp || '';
   e('configuration').append(e('accountForms'));
   e('designFields').disabled = false;
@@ -178,6 +208,78 @@ for (const input of e('settings').querySelectorAll('input, textarea, select')) {
   input.addEventListener('invalid', () => { input.closest('details').open = true; });
 }
 
+const photoTypes = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'};
+const photos = s.storage.from('villa-product-photos');
+const uploaded = new WeakMap();
+
+async function uploadImage(folder, file) {
+  if (uploaded.has(file)) return uploaded.get(file);
+  const path = folder + '/' + crypto.randomUUID() + '.' + photoTypes[file.type];
+  const {error} = await photos.upload(path, file, {contentType: file.type});
+  if (error) throw error;
+  const url = photos.getPublicUrl(path).data.publicUrl;
+  uploaded.set(file, url);
+  return url;
+}
+
+function imagePicker(prefix, linkId, previewId) {
+  const input = e(prefix + 'File');
+  const cancel = e(prefix + 'Cancel');
+  const status = e(prefix + 'FileStatus');
+  const image = e(previewId);
+  const link = e(linkId);
+  let file = null;
+  let localUrl = '';
+
+  function refresh() {
+    const src = localUrl || httpsImage(link.value.trim());
+    if (image.getAttribute('src') === (src || null)) return;
+    image.hidden = !src;
+    if (src) image.src = src;
+    else image.removeAttribute('src');
+  }
+
+  function clear() {
+    if (localUrl) URL.revokeObjectURL(localUrl);
+    localUrl = '';
+    file = null;
+    input.value = '';
+    cancel.hidden = true;
+    status.textContent = '';
+    refresh();
+  }
+
+  e(prefix + 'Import').addEventListener('click', () => input.click());
+  cancel.addEventListener('click', () => {
+    clear();
+    e(prefix + 'Import').focus();
+  });
+  link.addEventListener('input', clear);
+  image.addEventListener('error', () => { image.hidden = true; });
+  input.addEventListener('change', () => {
+    const selected = input.files[0];
+    if (!selected) return;
+    if (!Object.hasOwn(photoTypes, selected.type) || !selected.size || selected.size > 5 * 1024 * 1024) {
+      clear();
+      status.textContent = 'Elige una foto JPG, PNG o WebP de hasta 5 MB.';
+      return;
+    }
+    clear();
+    file = selected;
+    localUrl = URL.createObjectURL(file);
+    cancel.hidden = false;
+    status.textContent = file.name + ' · Lista para guardar';
+    refresh();
+  });
+
+  return {get file() { return file; }, refresh, clear};
+}
+
+const designImages = {
+  logo: imagePicker('logo', 'logo', 'logoPreview'),
+  cover: imagePicker('cover', 'cover', 'coverPreview')
+};
+
 e('settings').onsubmit = async event => {
   event.preventDefault();
   const changes = collectDesign();
@@ -185,12 +287,29 @@ e('settings').onsubmit = async event => {
     e('saveStatus').textContent = 'Completa el nombre comercial, los títulos y las instrucciones para hacer pedidos.';
     return;
   }
+  for (const [key, picker] of Object.entries(designImages)) {
+    if (!picker.file && e(key).value.trim() && !changes[key]) {
+      e(key).closest('details').open = true;
+      e(key).focus();
+      e('saveStatus').textContent = 'Pega un enlace HTTPS válido o importa una imagen.';
+      return;
+    }
+  }
   e('designFields').disabled = true;
-  e('saveStatus').textContent = 'Guardando…';
+  e('saveStatus').textContent = Object.values(designImages).some(picker => picker.file)
+    ? 'Subiendo imágenes y guardando…' : 'Guardando…';
   try {
+    for (const [key, picker] of Object.entries(designImages)) {
+      if (picker.file) changes[key] = await uploadImage('brand/' + key, picker.file);
+    }
     const {data, error} = await s.from('settings').update(changes).eq('id', 1).select('id').single();
     if (error || !data) throw error || new Error('No se pudo guardar el diseño.');
     savedDesign = changes.design;
+    for (const [key, picker] of Object.entries(designImages)) {
+      e(key).value = changes[key] || '';
+      picker.clear();
+    }
+    preview();
     e('saveStatus').textContent = 'Cambios publicados.';
   } catch (error) {
     e('saveStatus').textContent = 'No se pudo publicar. ' + (error.message || '');
@@ -203,42 +322,23 @@ const productDialog = e('productDialog');
 const productStatus = e('productStatus');
 const productFields = e('productFields');
 const productColumns = 'id,name,category,description,price,image,dimensions,materials,colors,stock_quantity';
-const photoTypes = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'};
-const photos = s.storage.from('villa-product-photos');
 let productId = null;
 let originalImage = '';
-let photoPreviewUrl = '';
-let uploadedPhoto = null;
 let savingProduct = false;
+const productPhoto = imagePicker('product', 'productImage', 'productPhoto');
 
-function updatePhotoPreview() {
-  if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
-  const file = e('productFile').files[0];
-  photoPreviewUrl = file && Object.hasOwn(photoTypes, file.type) ? URL.createObjectURL(file) : '';
-  const src = photoPreviewUrl || httpsImage(e('productImage').value);
-  const image = e('productPhoto');
-  image.hidden = !src;
-  if (src) image.src = src;
-  else image.removeAttribute('src');
-}
-
-e('productPhoto').addEventListener('error', () => { e('productPhoto').hidden = true; });
-e('productFile').addEventListener('change', updatePhotoPreview);
-e('productImage').addEventListener('input', updatePhotoPreview);
 e('closeProduct').addEventListener('click', () => productDialog.close());
 productDialog.addEventListener('cancel', event => { if (savingProduct) event.preventDefault(); });
 productDialog.addEventListener('close', () => {
-  if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
-  photoPreviewUrl = '';
+  productPhoto.clear();
   productId = null;
-  uploadedPhoto = null;
 });
 
 async function openProduct(id) {
   productId = id;
   productFields.disabled = true;
   e('productForm').reset();
-  updatePhotoPreview();
+  productPhoto.refresh();
   productStatus.textContent = 'Cargando producto…';
   productDialog.showModal();
   e('closeProduct').focus();
@@ -256,7 +356,7 @@ async function openProduct(id) {
     e('productStock').value = data.stock_quantity ?? '';
     originalImage = data.image ?? '';
     e('productImage').value = originalImage;
-    updatePhotoPreview();
+    productPhoto.refresh();
     productStatus.textContent = '';
     productFields.disabled = false;
     e('productName').focus();
@@ -275,17 +375,13 @@ window.addEventListener('message', event => {
 e('productForm').onsubmit = async event => {
   event.preventDefault();
   if (!productId || savingProduct || e('owner').hidden) return;
-  const file = e('productFile').files[0];
+  const file = productPhoto.file;
   const imageInput = e('productImage').value.trim();
   const image = httpsImage(imageInput);
   const name = e('productName').value.trim();
   const category = e('productCategory').value.trim();
   if (!name || !category) {
     productStatus.textContent = 'Escribe un nombre y una categoría.';
-    return;
-  }
-  if (file && (!Object.hasOwn(photoTypes, file.type) || !file.size || file.size > 5 * 1024 * 1024)) {
-    productStatus.textContent = 'Elige una foto JPG, PNG o WebP de hasta 5 MB.';
     return;
   }
   if (!file && imageInput && !image && imageInput !== originalImage) {
@@ -308,23 +404,13 @@ e('productForm').onsubmit = async event => {
   e('closeProduct').disabled = true;
   productStatus.textContent = file ? 'Subiendo foto y guardando…' : 'Guardando…';
   try {
-    if (file) {
-      if (uploadedPhoto?.file !== file) {
-        const path = productId + '/' + crypto.randomUUID() + '.' + photoTypes[file.type];
-        const {error} = await photos.upload(path, file, {contentType: file.type});
-        if (error) throw error;
-        uploadedPhoto = {file, url: photos.getPublicUrl(path).data.publicUrl};
-      }
-      changes.image = uploadedPhoto.url;
-    }
+    if (file) changes.image = await uploadImage(productId, file);
     const {data, error} = await s.from('products').update(changes).eq('id', productId).select().single();
     if (error || !data) throw error || new Error('No se pudo actualizar el producto.');
     frame.contentWindow?.postMessage({type: 'villa-madera-product-updated', product: data}, location.origin);
     originalImage = data.image ?? '';
     e('productImage').value = originalImage;
-    e('productFile').value = '';
-    uploadedPhoto = null;
-    updatePhotoPreview();
+    productPhoto.clear();
     productStatus.textContent = 'Producto guardado y publicado.';
   } catch (error) {
     productStatus.textContent = 'No se pudo guardar el producto. ' + (error.message || 'Inténtalo de nuevo.');
@@ -337,6 +423,7 @@ e('productForm').onsubmit = async event => {
 
 const tabs = document.querySelectorAll('[data-tab]');
 const orderTracking = setupOrderTracking(s);
+e('orderPlansImport').addEventListener('click', () => e('orderPlans').click());
 for (const tab of tabs) {
   tab.onclick = () => {
     if (tab.dataset.tab === 'orders') orderTracking.load();
