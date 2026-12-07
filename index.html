@@ -6,6 +6,7 @@
 #catalog article{display:flex;flex-direction:column;align-items:flex-start}
 #catalog article h3{margin:12px 0 4px;overflow-wrap:anywhere}
 #catalog article p{margin:4px 0 12px;overflow-wrap:anywhere}
+#catalog article p{white-space:pre-line}
 #catalog img{aspect-ratio:4/3;height:auto;border-radius:8px}
 #catalog .quote{margin-top:auto}
 .quote{display:inline-block;background:#52683c;color:white;padding:12px;border-radius:8px}
@@ -105,11 +106,22 @@ function productCard(product) {
   quote.textContent = link ? 'Cotizar por WhatsApp' : 'Consultar por Instagram';
   quote.setAttribute('aria-label', quote.textContent + ' por ' + name);
   actions.append(add, quote);
+  if (previewCanEdit) {
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = 'Editar producto';
+    edit.setAttribute('aria-label', 'Editar ' + name);
+    edit.addEventListener('click', () => {
+      window.parent.postMessage({type: 'villa-madera-edit-product', id: product.id}, location.origin);
+    });
+    actions.append(edit);
+  }
   card.append(actions);
   return card;
 }
 
 const embeddedPreview = window.parent !== window && new URLSearchParams(location.search).has('preview');
+let previewCanEdit = false;
 const cartKey = 'villa-madera-cart';
 const maxQuantity = 99;
 const quantities = new Map();
@@ -244,17 +256,25 @@ function render() {
     : products.length ? 'No encontramos muebles con esos filtros.' : 'Aún no hay muebles publicados.';
 }
 
+function updateCategories() {
+  const categories = [...new Set(products.map(categoryOf).filter(Boolean))];
+  const picker = el('category');
+  const current = picker.value;
+  picker.replaceChildren(new Option('Todas las categorías', ''));
+  for (const category of categories.sort((a, b) => a.localeCompare(b, 'es-CO'))) {
+    picker.add(new Option(category, category));
+  }
+  picker.value = categories.includes(current) ? current : '';
+  picker.disabled = !categories.length;
+}
+
 async function loadCatalog() {
   el('retry').hidden = true;
   el('status').textContent = 'Cargando catálogo…';
   try {
     products = await get('products?select=*&active=eq.true&order=name');
-    const categories = [...new Set(products.map(categoryOf).filter(Boolean))];
-    for (const category of categories.sort((a, b) => a.localeCompare(b, 'es-CO'))) {
-      el('category').add(new Option(category, category));
-    }
+    updateCategories();
     el('search').disabled = !products.length;
-    el('category').disabled = !categories.length;
     catalogReady = true;
     render();
   } catch {
@@ -274,9 +294,20 @@ if (embeddedPreview) {
     if (event.target.closest('a')) event.preventDefault();
   });
   window.addEventListener('message', event => {
-    if (event.origin === location.origin && event.source === window.parent && event.data?.type === 'villa-madera-preview') {
+    if (event.origin !== location.origin || event.source !== window.parent) return;
+    if (event.data?.type === 'villa-madera-preview') {
       settings = event.data.settings;
+      previewCanEdit = event.data.canEdit === true;
       storefrontDesign.apply(settings);
+      render();
+    }
+    if (event.data?.type === 'villa-madera-product-updated') {
+      const updated = event.data.product;
+      const index = products.findIndex(product => product.id === updated?.id);
+      if (index < 0) return;
+      products[index] = updated;
+      products.sort((a, b) => a.name.localeCompare(b.name, 'es-CO'));
+      updateCategories();
       render();
     }
   });

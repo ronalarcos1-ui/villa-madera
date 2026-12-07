@@ -15,9 +15,15 @@ input[type="color"]{height:42px;padding:4px}
 #settings button:disabled{opacity:.65;cursor:default}
 #saveStatus{min-height:1.4em}
 @media(max-width:650px){main{padding:14px}#previewFrame{height:300px}}
+
+#productDialog{box-sizing:border-box;width:min(580px,calc(100% - 24px));max-height:calc(100% - 24px);border:0;border-radius:14px;padding:20px;color:#583b27}
+#productDialog::backdrop{background:#20160f80}
+#productFields{border:0;padding:0;margin:0;min-width:0}
+#productPhoto{display:block;width:100%;max-height:200px;object-fit:contain;border-radius:8px;margin-top:10px}
+#productDialog button:disabled{opacity:.65;cursor:default}
 </style><header><a href="./">← Villa Madera</a></header><main><h1>Mi cuenta</h1><p id="msg" role="status"></p><section id="login"><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><section class="panel" id="accountForms"><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><h2>Editor visual</h2><figure id="preview">
   <iframe id="previewFrame" title="Vista previa de Villa Madera"></iframe>
-  <figcaption>Vista previa de la tienda</figcaption>
+  <figcaption>Vista previa de la tienda. Usa «Editar producto» en el cuadro que quieras cambiar.</figcaption>
 </figure>
 <form id="settings">
   <fieldset id="designFields" disabled style="border:0;padding:0;margin:0;min-width:0">
@@ -45,7 +51,25 @@ input[type="color"]{height:42px;padding:4px}
 <section class="panel" id="configuration" hidden>
   <h2>Configuración de la cuenta</h2>
 </section>
-<section class="panel" id="property" hidden><form id="transfer"><h2>Transferir propiedad</h2><p>La otra cuenta debe estar registrada y verificada. Perderás tus permisos administrativos.</p><label>Correo del nuevo dueño<input id="target" type="email" required></label><button>Transferir propiedad</button></form></section></div></section><button id="logout">Cerrar sesión</button></section></main><script src="storefront-design.js"></script><script type="module">import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}async function refresh(){const r=await s.auth.getUser();const u=r.data.user;e('login').hidden=!!u;e('account').hidden=!u;e('owner').hidden=true;e('owner').before(e('accountForms'));e('designFields').disabled=true;if(!u)return;e('who').textContent=u.email;if(recovery)return;const a=await run(()=>s.rpc('vm_claim_owner'));if(a?.data===true){e('owner').hidden=false;const r=await run(()=>s.from('settings').select('*').eq('id',1).single());if(r?.data) loadDesign(r.data); else e('saveStatus').textContent='No se pudo cargar el diseño. Vuelve a iniciar sesión.'}}e('credentials').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.signInWithPassword({email:e('email').value,password:e('password').value}))){say('Sesión iniciada');await refresh()}};e('register').onclick=async()=>{if(!e('credentials').reportValidity())return;if(await run(()=>s.auth.signUp({email:e('email').value,password:e('password').value,options:{emailRedirectTo:redirect}}))){say('Revisa tu correo para verificar la cuenta');await refresh()}};e('forgot').onclick=async()=>{if(!e('email').reportValidity()||!e('email').value)return;if(await run(()=>s.auth.resetPasswordForEmail(e('email').value,{redirectTo:redirect})))say('Revisa tu correo para recuperar la contraseña')};e('change').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({email:e('newemail').value},{emailRedirectTo:redirect})))say('Confirma el cambio desde tu correo')};e('pass').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({password:e('newpass').value}))){recovery=false;say('Contraseña actualizada');await refresh()}};e('transfer').onsubmit=async ev=>{ev.preventDefault();if(!confirm('¿Transferir la propiedad y perder tus permisos?'))return;if(await run(()=>s.rpc('vm_transfer_owner',{new_email:e('target').value}))){say('Propiedad transferida');await refresh()}};e('logout').onclick=async()=>{await run(()=>s.auth.signOut());await refresh()};
+<section class="panel" id="property" hidden><form id="transfer"><h2>Transferir propiedad</h2><p>La otra cuenta debe estar registrada y verificada. Perderás tus permisos administrativos.</p><label>Correo del nuevo dueño<input id="target" type="email" required></label><button>Transferir propiedad</button></form></section></div></section><button id="logout">Cerrar sesión</button></section></main>
+<dialog id="productDialog" aria-labelledby="productHeading">
+  <h2 id="productHeading">Editar producto</h2>
+  <p id="productStatus" role="status"></p>
+  <form id="productForm">
+    <fieldset id="productFields" disabled>
+      <label>Nombre<input id="productName" required></label>
+      <label>Categoría<input id="productCategory" required></label>
+      <label>Descripción del producto<textarea id="productDescription" rows="4"></textarea></label>
+      <label>Precio en pesos colombianos (opcional)<input id="productPrice" type="number" min="0" step="any"></label>
+      <img id="productPhoto" hidden alt="Vista previa de la foto del producto">
+      <label>Subir foto desde tu dispositivo<input id="productFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <label>Enlace HTTPS de la foto (opcional)<input id="productImage" type="text" inputmode="url" placeholder="https://…"></label>
+      <button>Guardar producto</button>
+    </fieldset>
+    <button id="closeProduct" type="button">Cerrar</button>
+  </form>
+</dialog>
+<script src="storefront-design.js"></script><script type="module">import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}async function refresh(){const r=await s.auth.getUser();const u=r.data.user;e('login').hidden=!!u;e('account').hidden=!u;e('owner').hidden=true;e('owner').before(e('accountForms'));e('designFields').disabled=true;if(!u)return;e('who').textContent=u.email;if(recovery)return;const a=await run(()=>s.rpc('vm_claim_owner'));if(a?.data===true){e('owner').hidden=false;const r=await run(()=>s.from('settings').select('*').eq('id',1).single());if(r?.data) loadDesign(r.data); else e('saveStatus').textContent='No se pudo cargar el diseño. Vuelve a iniciar sesión.'}}e('credentials').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.signInWithPassword({email:e('email').value,password:e('password').value}))){say('Sesión iniciada');await refresh()}};e('register').onclick=async()=>{if(!e('credentials').reportValidity())return;if(await run(()=>s.auth.signUp({email:e('email').value,password:e('password').value,options:{emailRedirectTo:redirect}}))){say('Revisa tu correo para verificar la cuenta');await refresh()}};e('forgot').onclick=async()=>{if(!e('email').reportValidity()||!e('email').value)return;if(await run(()=>s.auth.resetPasswordForEmail(e('email').value,{redirectTo:redirect})))say('Revisa tu correo para recuperar la contraseña')};e('change').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({email:e('newemail').value},{emailRedirectTo:redirect})))say('Confirma el cambio desde tu correo')};e('pass').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({password:e('newpass').value}))){recovery=false;say('Contraseña actualizada');await refresh()}};e('transfer').onsubmit=async ev=>{ev.preventDefault();if(!confirm('¿Transferir la propiedad y perder tus permisos?'))return;if(await run(()=>s.rpc('vm_transfer_owner',{new_email:e('target').value}))){say('Propiedad transferida');await refresh()}};e('logout').onclick=async()=>{await run(()=>s.auth.signOut());await refresh()};
 const {defaults, httpsImage} = storefrontDesign;
 const frame = e('previewFrame');
 let savedDesign = {};
@@ -69,7 +93,7 @@ function collectDesign() {
 }
 
 function preview() {
-  frame.contentWindow?.postMessage({type: 'villa-madera-preview', settings: collectDesign()}, location.origin);
+  frame.contentWindow?.postMessage({type: 'villa-madera-preview', settings: collectDesign(), canEdit: !e('owner').hidden}, location.origin);
 }
 
 function loadDesign(settings) {
@@ -114,6 +138,134 @@ e('settings').onsubmit = async event => {
     e('saveStatus').textContent = 'No se pudo publicar. ' + (error.message || '');
   } finally {
     e('designFields').disabled = false;
+  }
+};
+
+const productDialog = e('productDialog');
+const productStatus = e('productStatus');
+const productFields = e('productFields');
+const productColumns = 'id,name,category,description,price,image';
+const photoTypes = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'};
+const photos = s.storage.from('villa-product-photos');
+let productId = null;
+let originalImage = '';
+let photoPreviewUrl = '';
+let uploadedPhoto = null;
+let savingProduct = false;
+
+function updatePhotoPreview() {
+  if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+  const file = e('productFile').files[0];
+  photoPreviewUrl = file && Object.hasOwn(photoTypes, file.type) ? URL.createObjectURL(file) : '';
+  const src = photoPreviewUrl || httpsImage(e('productImage').value);
+  const image = e('productPhoto');
+  image.hidden = !src;
+  if (src) image.src = src;
+  else image.removeAttribute('src');
+}
+
+e('productPhoto').addEventListener('error', () => { e('productPhoto').hidden = true; });
+e('productFile').addEventListener('change', updatePhotoPreview);
+e('productImage').addEventListener('input', updatePhotoPreview);
+e('closeProduct').addEventListener('click', () => productDialog.close());
+productDialog.addEventListener('cancel', event => { if (savingProduct) event.preventDefault(); });
+productDialog.addEventListener('close', () => {
+  if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+  photoPreviewUrl = '';
+  productId = null;
+  uploadedPhoto = null;
+});
+
+async function openProduct(id) {
+  productId = id;
+  productFields.disabled = true;
+  e('productForm').reset();
+  updatePhotoPreview();
+  productStatus.textContent = 'Cargando producto…';
+  productDialog.showModal();
+  e('closeProduct').focus();
+  try {
+    const {data, error} = await s.from('products').select(productColumns).eq('id', id).single();
+    if (productId !== id || !productDialog.open) return;
+    if (error || !data) throw error || new Error();
+    e('productName').value = data.name;
+    e('productCategory').value = data.category;
+    e('productDescription').value = data.description ?? '';
+    e('productPrice').value = data.price ?? '';
+    originalImage = data.image ?? '';
+    e('productImage').value = originalImage;
+    updatePhotoPreview();
+    productStatus.textContent = '';
+    productFields.disabled = false;
+    e('productName').focus();
+  } catch {
+    if (productId === id) productStatus.textContent = 'No se pudo cargar el producto. Cierra esta ventana e inténtalo de nuevo.';
+  }
+}
+
+window.addEventListener('message', event => {
+  if (event.origin !== location.origin || event.source !== frame.contentWindow ||
+      e('owner').hidden || productDialog.open || event.data?.type !== 'villa-madera-edit-product') return;
+  const id = event.data.id;
+  if (typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)) openProduct(id);
+});
+
+e('productForm').onsubmit = async event => {
+  event.preventDefault();
+  if (!productId || savingProduct || e('owner').hidden) return;
+  const file = e('productFile').files[0];
+  const imageInput = e('productImage').value.trim();
+  const image = httpsImage(imageInput);
+  const name = e('productName').value.trim();
+  const category = e('productCategory').value.trim();
+  if (!name || !category) {
+    productStatus.textContent = 'Escribe un nombre y una categoría.';
+    return;
+  }
+  if (file && (!Object.hasOwn(photoTypes, file.type) || !file.size || file.size > 5 * 1024 * 1024)) {
+    productStatus.textContent = 'Elige una foto JPG, PNG o WebP de hasta 5 MB.';
+    return;
+  }
+  if (!file && imageInput && !image && imageInput !== originalImage) {
+    productStatus.textContent = 'El enlace de la foto debe empezar por https://.';
+    return;
+  }
+  const changes = {
+    name, category, image: image || (imageInput === originalImage ? originalImage : null) || null,
+    description: e('productDescription').value.trim(),
+    price: e('productPrice').valueAsNumber
+  };
+  if (Number.isNaN(changes.price)) changes.price = null;
+
+  savingProduct = true;
+  productFields.disabled = true;
+  e('closeProduct').disabled = true;
+  productStatus.textContent = file ? 'Subiendo foto y guardando…' : 'Guardando…';
+  try {
+    if (file) {
+      if (uploadedPhoto?.file !== file) {
+        const path = productId + '/' + crypto.randomUUID() + '.' + photoTypes[file.type];
+        const {error} = await photos.upload(path, file, {contentType: file.type});
+        if (error) throw error;
+        uploadedPhoto = {file, url: photos.getPublicUrl(path).data.publicUrl};
+      }
+      changes.image = uploadedPhoto.url;
+    }
+    const {data, error} = await s.from('products').update(changes).eq('id', productId).select().single();
+    if (error || !data) throw error || new Error('No se pudo actualizar el producto.');
+    frame.contentWindow?.postMessage({type: 'villa-madera-product-updated', product: data}, location.origin);
+    originalImage = data.image ?? '';
+    e('productImage').value = originalImage;
+    e('productFile').value = '';
+    uploadedPhoto = null;
+    updatePhotoPreview();
+    productStatus.textContent = 'Producto guardado y publicado.';
+  } catch (error) {
+    productStatus.textContent = 'No se pudo guardar el producto. ' + (error.message || 'Inténtalo de nuevo.');
+  } finally {
+    savingProduct = false;
+    productFields.disabled = false;
+    e('closeProduct').disabled = false;
   }
 };
 
