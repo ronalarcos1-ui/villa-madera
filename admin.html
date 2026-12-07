@@ -37,7 +37,20 @@ input[type="color"]{height:42px;padding:4px}
 .order-plans button{width:auto}
 .design-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
 .design-heading button{width:auto}
-</style><header><a href="./">← Villa Madera</a></header><main><h1>Mi cuenta</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="orders">Cotizaciones y pedidos</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><div class="design-heading"><h2>Editor visual</h2><button id="newProduct" type="button">Nueva ficha</button></div><figure id="preview">
+#retiredProducts{background:white;margin:12px 0;padding:12px;border-radius:8px}
+#retiredProducts summary{cursor:pointer;color:#385331;font-weight:600}
+#retiredProductList{list-style:none;padding:0;margin:0}
+#retiredProductList li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #e4d9c7;overflow-wrap:anywhere}
+#retiredProductList button{width:auto}
+#retireProduct{background:#fff;color:#822e24;border-color:#bb8078}
+#catalogAction:empty{display:none}
+</style><header><a href="./">← Villa Madera</a></header><main><h1>Mi cuenta</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="orders">Cotizaciones y pedidos</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><div class="design-heading"><h2>Editor visual</h2><button id="newProduct" type="button">Nueva ficha</button></div><p id="catalogAction" role="status"></p>
+<details id="retiredProducts">
+  <summary>Fichas retiradas</summary>
+  <p id="retiredProductStatus" role="status"></p>
+  <ul id="retiredProductList"></ul>
+</details>
+<figure id="preview">
   <iframe id="previewFrame" title="Vista previa de Villa Madera"></iframe>
   <figcaption>Vista previa de la tienda. Usa «Editar producto» en el cuadro que quieras cambiar.</figcaption>
 </figure>
@@ -124,6 +137,7 @@ input[type="color"]{height:42px;padding:4px}
       </div>
       <label>Enlace HTTPS de la foto (opcional)<input id="productImage" type="text" inputmode="url" placeholder="https://…"></label>
       <button id="saveProduct">Guardar producto</button>
+      <button id="retireProduct" type="button" hidden>Retirar del catálogo</button>
     </fieldset>
     <button id="closeProduct" type="button">Cerrar</button>
   </form>
@@ -178,6 +192,10 @@ async function refresh() {
     orderTracking.clear();
     for (const picker of Object.values(designImages)) picker.clear();
     selectTab('design');
+    e('retiredProducts').open = false;
+    e('retiredProductList').replaceChildren();
+    e('retiredProductStatus').textContent = '';
+    e('catalogAction').textContent = '';
   }
   e('login').hidden = !!user;
   if (!user) {
@@ -256,7 +274,7 @@ function loadDesign(settings) {
   for (const picker of Object.values(designImages)) picker.refresh();
   e('wa').value = settings.whatsapp || '';
   e('designFields').disabled = false;
-  if (!frame.hasAttribute('src')) frame.src = './index.html?preview=1&version=fichas';
+  if (!frame.hasAttribute('src')) frame.src = './index.html?preview=1&version=retirar';
   preview();
 }
 
@@ -400,6 +418,7 @@ async function openProduct(id) {
   productId = id || crypto.randomUUID();
   originalImage = '';
   productFields.disabled = !creatingProduct;
+  e('retireProduct').hidden = creatingProduct;
   e('productForm').reset();
   productPhoto.clear();
   e('productHeading').textContent = creatingProduct ? 'Nueva ficha de producto' : 'Editar producto';
@@ -480,11 +499,12 @@ e('productForm').onsubmit = async event => {
       : table.update(changes).eq('id', productId);
     const {data, error} = await request.select().single();
     if (error || !data) throw error || new Error('No se pudo actualizar el producto.');
-    frame.contentWindow?.postMessage({type: 'villa-madera-product-updated', product: data}, location.origin);
+    updateProductPreview(data);
     if (creatingProduct) {
       creatingProduct = false;
       e('productHeading').textContent = 'Editar producto';
       e('saveProduct').textContent = 'Guardar producto';
+      e('retireProduct').hidden = false;
     }
     originalImage = data.image ?? '';
     e('productImage').value = originalImage;
@@ -498,6 +518,84 @@ e('productForm').onsubmit = async event => {
     e('closeProduct').disabled = false;
   }
 };
+
+function updateProductPreview(product) {
+  frame.contentWindow?.postMessage({type: 'villa-madera-product-updated', product}, location.origin);
+}
+
+async function setProductActive(id, active) {
+  const {data, error} = await s.from('products').update({active}).eq('id', id).select().single();
+  if (error || !data) throw error || new Error('No se pudo cambiar el estado de la ficha.');
+  updateProductPreview(data);
+  return data;
+}
+
+e('retireProduct').addEventListener('click', async () => {
+  if (creatingProduct || !productId || savingProduct || e('owner').hidden) return;
+  if (!confirm('¿Retirar esta ficha del catálogo público? Podrás volver a publicarla desde Fichas retiradas.')) return;
+  savingProduct = true;
+  productFields.disabled = true;
+  e('closeProduct').disabled = true;
+  productStatus.textContent = 'Retirando ficha…';
+  try {
+    const product = await setProductActive(productId, false);
+    productDialog.close();
+    e('catalogAction').textContent = 'Ficha retirada: ' + product.name;
+    if (e('retiredProducts').open) loadRetiredProducts();
+  } catch {
+    productStatus.textContent = 'No se pudo retirar la ficha. Inténtalo de nuevo.';
+  } finally {
+    savingProduct = false;
+    productFields.disabled = false;
+    e('closeProduct').disabled = false;
+  }
+});
+
+let retiredRequest = 0;
+async function loadRetiredProducts() {
+  if (e('owner').hidden) return;
+  const request = ++retiredRequest;
+  const list = e('retiredProductList');
+  const status = e('retiredProductStatus');
+  list.replaceChildren();
+  status.textContent = 'Cargando fichas retiradas…';
+  try {
+    const {data, error} = await s.from('products').select('id,name').eq('active', false).order('name').order('id');
+    if (request !== retiredRequest || e('owner').hidden) return;
+    if (error) throw error;
+    status.textContent = data.length ? '' : 'No hay fichas retiradas.';
+    for (const product of data) {
+      const row = document.createElement('li');
+      const name = document.createElement('span');
+      name.textContent = product.name;
+      const restore = document.createElement('button');
+      restore.type = 'button';
+      restore.textContent = 'Volver a publicar';
+      restore.setAttribute('aria-label', 'Volver a publicar ' + product.name);
+      restore.addEventListener('click', async () => {
+        if (e('owner').hidden) return;
+        restore.disabled = true;
+        try {
+          await setProductActive(product.id, true);
+          row.remove();
+          if (!list.children.length) status.textContent = 'No hay fichas retiradas.';
+          e('catalogAction').textContent = 'Ficha publicada de nuevo: ' + product.name;
+        } catch {
+          status.textContent = 'No se pudo publicar la ficha. Inténtalo de nuevo.';
+          restore.disabled = false;
+        }
+      });
+      row.append(name, restore);
+      list.append(row);
+    }
+  } catch {
+    if (request === retiredRequest) status.textContent = 'No se pudieron cargar las fichas retiradas. Cierra y vuelve a abrir esta sección.';
+  }
+}
+
+e('retiredProducts').addEventListener('toggle', () => {
+  if (e('retiredProducts').open) loadRetiredProducts();
+});
 
 const tabs = document.querySelectorAll('[data-tab]');
 const orderTracking = setupOrderTracking(s);

@@ -282,6 +282,10 @@ function render() {
 
 function applyProductUpdate(updated) {
   const index = products.findIndex(product => product.id === updated.id);
+  if (updated.active === false) {
+    if (index >= 0) products.splice(index, 1);
+    return;
+  }
   if (index < 0) products.push(updated);
   else products[index] = updated;
   products.sort((a, b) => a.name.localeCompare(b.name, 'es-CO'));
