@@ -44,13 +44,14 @@ async function localPlan(file,model,active,report){
   return await new Promise(resolve=>{const finish=v=>{dialog.remove();resolve(v);};cancel.onclick=()=>finish(false);dialog.oncancel=e=>{e.preventDefault();finish(false);};ok.onclick=()=>{if(!active())return finish(false);if(!scale.valueAsNumber||!scale.checkValidity()||!choices.some(x=>x.check.checked)){scale.reportValidity();title.textContent='Introduce la escala y selecciona al menos un mueble.';return;}const k=scale.valueAsNumber/w;const modules=choices.filter(x=>x.check.checked).map(({r,kind})=>({type:kind.value,x:r.left*k,z:r.top*k,y:kind.value==='upper'?145:kind.value==='window'?90:0,width:(r.right-r.left)*k,depth:(r.bottom-r.top)*k,height:({upper:70,wall:250,door:210,window:110}[kind.value]||88)}));const success=model.applyLayout(modules,true);if(success)report('Propuesta 3D generada. Las alturas y tipos son estimados; verifica escala y distribución antes de fabricar.');finish(!!success);};dialog.showModal();});
 }
 
-export async function applyPlanVision(client, file, model, active, report) {
+export async function applyPlanVision(client, file, model, active, report, localOnly=false) {
   if (!active()) return;
+  if(localOnly){report('Analizando archivo localmente…');try{if(!await localPlan(file,model,active,report)&&active())report('Análisis local finalizado sin contornos confirmados. Si es un dibujo en perspectiva, usa análisis IA.');}catch(e){if(active())report('Error de análisis local: '+String(e?.message||e).slice(0,180));}return;}
   report('Interpretando el plano para crear el boceto 3D…');
   try {
     const body = new FormData();
     body.set('file', file);
-    const {data, error} = await client.functions.invoke('interpret-plan', {body});
+    const {data, error} = await Promise.race([client.functions.invoke('interpret-plan', {body}),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Tiempo de espera de IA agotado')),25000))]);
     if (!active()) return;
     if (error) {
       const result = await error.context?.json?.().catch(() => null);
