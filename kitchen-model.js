@@ -35,7 +35,7 @@ const moduleLimits = {
 
 function normalizeModules(value) {
   if (!Array.isArray(value)) return [];
-  return value.slice(0,24).filter(item => item && Object.hasOwn(moduleTypes, item.type) &&
+  return value.slice(0,64).filter(item => item && Object.hasOwn(moduleTypes, item.type) &&
     Object.keys(moduleLimits).every(key => Number.isFinite(item[key]))).map(item => ({
       type:item.type,
       ...Object.fromEntries(Object.entries(moduleLimits).map(([key,[min,max]]) =>
@@ -404,7 +404,7 @@ export function setupKitchenModel(container) {
   const add=document.createElement('button');add.type='button';add.textContent='Agregar mueble';manual.append(add);
   const remove=document.createElement('button');remove.type='button';remove.textContent='Eliminar módulo seleccionado';manual.append(remove);
   const msg=document.createElement('p');manual.append(msg);section.append(manual);
-  add.onclick=()=>{if(layoutModules.length>=24){msg.textContent='Máximo 24 módulos.';return;}const item={type:type.value,...Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,i.valueAsNumber]))};if(!normalizeModules([item]).length||Object.values(fields).some(i=>!i.checkValidity())){msg.textContent='Revisa las medidas.';return;}applyLayout([...layoutModules,item],true);msg.textContent='Mueble agregado.';};
+  add.onclick=()=>{if(layoutModules.length>=64){msg.textContent='Máximo 64 módulos.';return;}const item={type:type.value,...Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,i.valueAsNumber]))};if(!normalizeModules([item]).length||Object.values(fields).some(i=>!i.checkValidity())){msg.textContent='Revisa las medidas.';return;}applyLayout([...layoutModules,item],true);msg.textContent='Mueble agregado.';};
   remove.onclick=()=>{if(selectedModule<0){msg.textContent='Selecciona un módulo en la lista de piezas.';return;}const next=layoutModules.filter((_,i)=>i!==selectedModule);if(next.length)applyLayout(next,true);else startEmpty();msg.textContent='Módulo eliminado.';};
   let emptyLayout=false;
   function startEmpty(){reset({});emptyLayout=true;layoutModules=[];section.querySelector('h3').textContent='Modelo personalizado · agrega muebles';draw();}
