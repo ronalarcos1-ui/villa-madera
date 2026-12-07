@@ -1,3 +1,4 @@
+import {builtInFinishes, textureOptions, restoreMaterialLibrary, listMaterials} from './material-library.js';
 import {createSurfaceRenderer} from './model-surfaces.js';
 import {finishTexture} from './finish-textures.js';
 
@@ -13,24 +14,6 @@ const dimensions = {
   returnLength: [230, 120, 700],
   depth: [60, 35, 85],
   height: [220, 155, 310]
-};
-
-const finishes = {
-  wood: {name: 'Madera natural', color: '#b88960', texture: 'wood'},
-  oak: {name: 'Roble', color: '#bd9567', texture: 'oak'},
-  walnut: {name: 'Nogal', color: '#694733', texture: 'wood'},
-  teak: {name: 'Teca', color: '#b77943', texture: 'wood'},
-  melamine: {name: 'Melamina', color: '#e3dfd2', texture: 'melamine'},
-  lacquer: {name: 'Lacado', color: '#799081', texture: 'sheen'},
-  matte: {name: 'Laminado mate', color: '#424b43', texture: 'melamine'},
-  quartz: {name: 'Cuarzo', color: '#eee7da', texture: 'quartz'},
-  granite: {name: 'Granito', color: '#686867', texture: 'granite'},
-  marble: {name: 'Mármol', color: '#f0eee8', texture: 'marble'},
-  sintered: {name: 'Piedra sinterizada', color: '#cfc7b9', texture: 'marble'},
-  concrete: {name: 'Cemento pulido', color: '#a9a59d', texture: 'concrete'},
-  steel: {name: 'Acero inoxidable', color: '#b4bbba', texture: 'sheen'},
-  hardware: {name: 'Metal cepillado', color: '#777269', texture: 'sheen'},
-  glass: {name: 'Vidrio negro', color: '#282a2a', texture: 'sheen'}
 };
 
 const sides = [
@@ -66,7 +49,73 @@ export function setupKitchenModel(container) {
   const doorButton = detail?.querySelector('[data-door-toggle]');
   const clearPiece = detail?.querySelector('[data-piece-reset]');
   const openDoors = new Set();
+  let finishes = {...builtInFinishes};
+  let retired = new Set();
   let partFinishes = {};
+  const manager = section.querySelector('[data-material-manager]');
+  const managementList = manager?.querySelector('[data-library-material]');
+  const toggleMaterial = manager?.querySelector('[data-library-toggle]');
+  const newName = manager?.querySelector('[data-library-name]');
+  const newTexture = manager?.querySelector('[data-library-texture]');
+  const newColor = manager?.querySelector('[data-library-color]');
+  const addMaterial = manager?.querySelector('[data-library-add]');
+  const libraryStatus = manager?.querySelector('[data-library-status]');
+
+  function refreshMaterialControls(selectMaterial = managementList?.value) {
+    listMaterials(controls.cabinetMaterial, finishes, retired, controls.cabinetMaterial.value || 'wood');
+    listMaterials(controls.counterMaterial, finishes, retired, controls.counterMaterial.value || 'quartz');
+    if (pieceMaterial) listMaterials(pieceMaterial, finishes, retired, pieceMaterial.value);
+    if (managementList) {
+      listMaterials(managementList, finishes, retired, selectMaterial, true);
+      updateManagementButton();
+    }
+  }
+
+  function updateManagementButton() {
+    const material = managementList.value;
+    toggleMaterial.textContent = retired.has(material) ? 'Restaurar material' : 'Retirar material';
+  }
+
+  if (manager) {
+    newTexture.replaceChildren(...Object.entries(textureOptions).map(([id, label]) => new Option(label, id)));
+    managementList.addEventListener('change', updateManagementButton);
+    toggleMaterial.addEventListener('click', () => {
+      const id = managementList.value;
+      if (retired.has(id)) {
+        retired.delete(id);
+        libraryStatus.textContent = finishes[id].name + ' volvió a la lista.';
+      } else {
+        retired.add(id);
+        libraryStatus.textContent = finishes[id].name + ' se retiró de las opciones del diseño.';
+      }
+      refreshMaterialControls(id);
+      draw();
+    });
+    addMaterial.addEventListener('click', () => {
+      const name = newName.value.trim();
+      if (!name) {
+        libraryStatus.textContent = 'Escribe un nombre para el material.';
+        newName.focus();
+        return;
+      }
+      if (Object.keys(finishes).length - Object.keys(builtInFinishes).length >= 60) {
+        libraryStatus.textContent = 'Este diseño admite hasta 60 acabados personalizados.';
+        return;
+      }
+      const id = 'custom-' + crypto.randomUUID();
+      finishes[id] = {name, color:newColor.value, texture:newTexture.value, group:'Personalizados'};
+      refreshMaterialControls(id);
+      newName.value = '';
+      libraryStatus.textContent = name + ' se añadió. Ya puedes elegirlo en los controles de material.';
+      draw();
+    });
+    newName.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        addMaterial.click();
+      }
+    });
+  }
   let pitch = 27;
   let zoom = 1;
   let panX = 0;
@@ -124,7 +173,6 @@ export function setupKitchenModel(container) {
   }, {passive:false});
 
   if (pieceMaterial && pieceColor) {
-    pieceMaterial.replaceChildren(...Object.entries(finishes).map(([value, finish]) => new Option(finish.name, value)));
     pieceMaterial.addEventListener('change', () => {
       if (!selected) return;
       partFinishes[selected] = {material:pieceMaterial.value, color:finishes[pieceMaterial.value].color};
@@ -173,11 +221,15 @@ export function setupKitchenModel(container) {
     model.cabinetColor = controls.cabinetColor.value;
     model.counterColor = controls.counterColor.value;
     model.partFinishes = partFinishes;
+    model.customMaterials = Object.fromEntries(Object.entries(finishes).filter(([id]) => id.startsWith('custom-')));
+    model.retiredMaterials = [...retired];
     return model;
   }
 
   function reset(model = null) {
     selected = '';
+    ({finishes, retired} = restoreMaterialLibrary(model));
+    if (libraryStatus) libraryStatus.textContent = '';
     partFinishes = Object.fromEntries(Object.entries(model?.partFinishes ?? {}).filter(([, finish]) =>
       finish && Object.hasOwn(finishes, finish.material) && /^#[0-9a-f]{6}$/i.test(finish.color)));
     openDoors.clear();
@@ -187,8 +239,11 @@ export function setupKitchenModel(container) {
     if (controls.pitch) controls.pitch.value = pitch;
     section.hidden = !model;
     for (const [name, [fallback]] of Object.entries(dimensions)) controls[name].value = model?.[name] ?? fallback;
-    controls.cabinetMaterial.value = model?.cabinetMaterial || 'wood';
-    controls.counterMaterial.value = model?.counterMaterial || 'quartz';
+    const cabinet = Object.hasOwn(finishes, model?.cabinetMaterial) ? model.cabinetMaterial : 'wood';
+    const counter = Object.hasOwn(finishes, model?.counterMaterial) ? model.counterMaterial : 'quartz';
+    listMaterials(controls.cabinetMaterial, finishes, retired, cabinet);
+    listMaterials(controls.counterMaterial, finishes, retired, counter);
+    refreshMaterialControls();
     controls.cabinetColor.value = model?.cabinetColor || finishes.wood.color;
     controls.counterColor.value = model?.counterColor || finishes.quartz.color;
     controls.angle.value = 325;
@@ -401,7 +456,9 @@ export function setupKitchenModel(container) {
       if (target) {
         const finish = finishes[target.material];
         detailText.textContent = selected + ' · ' + finish.name;
-        if (pieceMaterial) pieceMaterial.value = target.material;
+        if (pieceMaterial && pieceMaterial.value !== target.material) {
+          listMaterials(pieceMaterial, finishes, retired, target.material);
+        }
         if (pieceColor) pieceColor.value = target.color;
         if (clearPiece) clearPiece.disabled = !Object.hasOwn(partFinishes, selected);
         if (doorButton) {
@@ -423,10 +480,14 @@ export function setupKitchenModel(container) {
     const name = event.target.dataset.model;
     if (!name) return;
     if (name === 'pitch') pitch = Number(event.target.value);
-    if (name === 'cabinetMaterial') controls.cabinetColor.value = finishes[event.target.value].color;
-    if (name === 'counterMaterial') controls.counterColor.value = finishes[event.target.value].color;
+    if (name === 'cabinetMaterial' || name === 'counterMaterial') {
+      const colorControl = name === 'cabinetMaterial' ? controls.cabinetColor : controls.counterColor;
+      colorControl.value = finishes[event.target.value].color;
+      refreshMaterialControls();
+    }
     draw();
   });
+  refreshMaterialControls();
   new ResizeObserver(draw).observe(canvas);
   return {read, reset, activate};
 }

@@ -70,6 +70,11 @@ input[type="color"]{height:42px;padding:4px}
 .model-views{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .model-views button{width:auto;margin:0;padding:8px 12px;background:#fff;color:#385331}
 .model-views button[aria-pressed="true"]{background:#52683c;color:#fff;border-color:#52683c}
+.material-manager{margin-top:14px;padding:12px;background:#fff;border-radius:8px}
+.material-manager summary{cursor:pointer;color:#385331;font-weight:650}
+.material-manager button{width:auto}
+.material-manager p{margin:8px 0}
+.material-manager p:empty{display:none}
 </style><header><a href="./">← Villa Madera</a></header><main><h1>Administración</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><p id="ownerOnly" hidden>Esta cuenta no tiene acceso a la administración de Villa Madera.</p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="sketch">Importar plano</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="orders">Cotizaciones y pedidos</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><div class="design-heading"><h2>Editor visual</h2><button id="newProduct" type="button">Nueva ficha</button></div><p id="catalogAction" role="status"></p>
 <details id="retiredProducts">
   <summary>Fichas retiradas</summary>
@@ -271,14 +276,29 @@ input[type="color"]{height:42px;padding:4px}
           <label>Lado de retorno (cm)<input data-model="returnLength" type="number" min="120" max="700" value="230" required></label>
           <label>Altura total (cm)<input data-model="height" type="number" min="155" max="310" value="220" required></label>
           <label>Profundidad (cm)<input data-model="depth" type="number" min="35" max="85" value="60" required></label>
-          <label>Material de gabinetes<select data-model="cabinetMaterial"><option value="wood">Madera natural</option><option value="oak">Roble</option><option value="walnut">Nogal</option><option value="teak">Teca</option><option value="matte">Laminado mate</option><option value="melamine">Melamina</option><option value="lacquer">Lacado</option></select></label>
+          <label>Material de gabinetes<select data-model="cabinetMaterial"></select></label>
           <label>Color de gabinetes<input data-model="cabinetColor" type="color" value="#b88960"></label>
-          <label>Material del mesón<select data-model="counterMaterial"><option value="quartz">Cuarzo</option><option value="granite">Granito</option><option value="marble">Mármol</option><option value="sintered">Piedra sinterizada</option><option value="concrete">Cemento pulido</option><option value="steel">Acero inoxidable</option><option value="wood">Madera</option></select></label>
+          <label>Material del mesón<select data-model="counterMaterial"></select></label>
           <label>Color del mesón<input data-model="counterColor" type="color" value="#eee7da"></label>
         </div>
+        <details data-material-manager class="material-manager">
+          <summary>Gestionar materiales</summary>
+          <p>Los acabados personalizados y la lista de retirados se guardan con este diseño.</p>
+          <div class="kitchen-controls">
+            <label>Nombre del material<input data-library-name maxlength="70" placeholder="Ej. Mármol beige"></label>
+            <label>Textura<select data-library-texture></select></label>
+            <label>Color base<input data-library-color type="color" value="#b88960"></label>
+          </div>
+          <button data-library-add type="button">Añadir material</button>
+          <div class="finish-inspector">
+            <label>Material de la biblioteca<select data-library-material></select></label>
+            <button data-library-toggle type="button">Retirar material</button>
+          </div>
+          <p data-library-status role="status"></p>
+        </details>
       </section>
 </template>
-<script src="storefront-design.js?v=orders"></script><script type="module">import{setupSketchWorkspace}from'./sketch-workspace.js?v=lavaplatos';import{setupOrderTracking}from'./order-tracking.js?v=lavaplatos';import{setupKitchenModel}from'./kitchen-model.js?v=lavaplatos';import{setupPlanFiles}from'./plan-files.js?v=descargar';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const authParams = new URLSearchParams(location.hash.slice(1));
+<script src="storefront-design.js?v=orders"></script><script type="module">import{setupSketchWorkspace}from'./sketch-workspace.js?v=biblioteca';import{setupOrderTracking}from'./order-tracking.js?v=biblioteca';import{setupKitchenModel}from'./kitchen-model.js?v=biblioteca';import{setupPlanFiles}from'./plan-files.js?v=descargar';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const authParams = new URLSearchParams(location.hash.slice(1));
 const expiredRecoveryLink = authParams.get('error_code') === 'otp_expired';
 const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
 let refreshVersion = 0;
