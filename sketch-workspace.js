@@ -1,6 +1,6 @@
-import {applyPlanVision} from './plan-vision.js?v=local16';
+import {applyPlanVision} from './plan-vision.js?v=local17';
 import {maxPlanSize, planTypes, planExtension, makePlanPackage} from './plan-package.js';
-import {setupKitchenModel} from './kitchen-model.js?v=local16';
+import {setupKitchenModel} from './kitchen-model.js?v=local17';
 
 const storeName = 'drafts';
 
@@ -122,6 +122,8 @@ export function setupSketchWorkspace(client) {
 
   const retry=document.createElement('button');retry.type='button';retry.textContent='Analizar plano localmente';importButton.after(retry);
   retry.onclick=async()=>{if(!account||!plan){status.textContent='Importa primero un plano.';return;}const imported=plan;const active=()=>!!account&&plan===imported;retry.disabled=true;importButton.disabled=true;try{await applyPlanVision(client,new File([imported.blob],imported.name,{type:imported.blob.type}),model,active,message=>{if(active())status.textContent=message;},true);}finally{retry.disabled=false;importButton.disabled=!account;}};
+  const aiRetry=document.createElement('button');aiRetry.type='button';aiRetry.textContent='Analizar boceto con IA';importButton.after(aiRetry);
+  aiRetry.onclick=async()=>{if(!account||!plan){status.textContent='Importa primero un plano.';return;}if(retry.disabled||importButton.disabled)return;const imported=plan;const active=()=>!!account&&plan===imported;aiRetry.disabled=true;retry.disabled=true;importButton.disabled=true;try{await applyPlanVision(client,new File([imported.blob],imported.name,{type:imported.blob.type}),model,active,message=>{if(active())status.textContent=message;},false);}catch(e){if(active())status.textContent='Error de análisis IA: '+String(e?.message||e);}finally{aiRetry.disabled=false;retry.disabled=false;importButton.disabled=!account;}};
   const sample=document.createElement('button');sample.type='button';sample.textContent='Prueba de reconstrucción · boceto en L';retry.after(sample);
   sample.onclick=()=>{if(!account||loading||retry.disabled)return;if(!confirm('Reemplazar el modelo de trabajo por la reconstrucción de referencia del boceto en L? El borrador guardado no cambia hasta pulsar Guardar.'))return;
     const m=(type,x,z,y,width,depth,height)=>({type,x,z,y,width,depth,height});
