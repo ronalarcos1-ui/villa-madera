@@ -39,7 +39,7 @@ button:disabled{opacity:.55;cursor:default}
 <dialog id="cartDialog" aria-labelledby="cartTitle">
   <div class="cart-heading">
     <h2 id="cartTitle">Tu carrito</h2>
-    <form method="dialog"><button>Cerrar</button></form>
+    <form method="dialog"><button>Seguir viendo muebles</button></form>
   </div>
   <p id="cartStatus" role="status"></p>
   <ul id="cartItems"></ul>
@@ -98,6 +98,7 @@ function productCard(product) {
     const id = String(product.id);
     changeQuantity(id, (quantities.get(id) || 0) + 1);
     el('cartNotice').textContent = name + ' en el carrito: ' + quantities.get(id);
+    el('cartDialog').showModal();
   });
   const quote = document.createElement('a');
   const link = whatsappLink('Hola, quiero cotizar ' + name);
