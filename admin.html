@@ -49,6 +49,12 @@ input[type="color"]{height:42px;padding:4px}
 .kitchen-model canvas{display:block;width:100%;height:240px;background:#fff;border-radius:8px}
 .kitchen-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:0 12px}
 .kitchen-model input[type=color]{height:42px}
+.kitchen-model>canvas{height:clamp(265px,50vw,340px);cursor:zoom-in}
+.finish-inspector{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+.finish-inspector button{width:auto;margin-bottom:0}
+.finish-detail{display:flex;align-items:center;gap:12px;padding:10px;margin-top:10px;border-radius:8px;background:#fff}
+.kitchen-model .finish-detail canvas{width:90px;height:72px;flex:0 0 auto}
+.finish-detail p{margin:0;overflow-wrap:anywhere;font-weight:650}
 </style><header><a href="./">← Villa Madera</a></header><main><h1>Administración</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><p id="ownerOnly" hidden>Esta cuenta no tiene acceso a la administración de Villa Madera.</p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="orders">Cotizaciones y pedidos</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><div class="design-heading"><h2>Editor visual</h2><button id="newProduct" type="button">Nueva ficha</button></div><p id="catalogAction" role="status"></p>
 <details id="retiredProducts">
   <summary>Fichas retiradas</summary>
@@ -201,22 +207,30 @@ input[type="color"]{height:42px;padding:4px}
 <template id="kitchenModelTemplate">
       <section class="kitchen-model" aria-label="Modelo 3D de cocina en L" hidden>
         <h3>Modelo 3D · Cocina en L</h3>
-        <p>Usa el plano como referencia y ajusta las medidas en centímetros.</p>
+        <p>Toca una pieza en la vista 3D o elígela en la lista para acercarte al acabado.</p>
         <canvas role="img" aria-label="Vista 3D de la cocina en L"></canvas>
+        <div class="finish-inspector">
+          <label>Acercar a<select data-inspect-part aria-label="Seleccionar pieza"><option value="">Vista completa</option></select></label>
+          <button data-reset-view type="button">Vista completa</button>
+        </div>
+        <div data-finish-detail class="finish-detail" hidden>
+          <canvas width="256" height="256" role="img" aria-label="Muestra ampliada del acabado"></canvas>
+          <p role="status"></p>
+        </div>
         <label>Girar vista<input data-model="angle" type="range" min="0" max="360" value="325"></label>
         <div class="kitchen-controls">
           <label>Lado principal (cm)<input data-model="length" type="number" min="120" max="700" value="300" required></label>
           <label>Lado de retorno (cm)<input data-model="returnLength" type="number" min="120" max="700" value="230" required></label>
           <label>Altura total (cm)<input data-model="height" type="number" min="155" max="310" value="220" required></label>
           <label>Profundidad (cm)<input data-model="depth" type="number" min="35" max="85" value="60" required></label>
-          <label>Material de gabinetes<select data-model="cabinetMaterial"><option value="wood">Madera</option><option value="melamine">Melamina</option><option value="lacquer">Lacado</option></select></label>
+          <label>Material de gabinetes<select data-model="cabinetMaterial"><option value="wood">Madera natural</option><option value="oak">Roble</option><option value="walnut">Nogal</option><option value="teak">Teca</option><option value="matte">Laminado mate</option><option value="melamine">Melamina</option><option value="lacquer">Lacado</option></select></label>
           <label>Color de gabinetes<input data-model="cabinetColor" type="color" value="#b88960"></label>
-          <label>Material del mesón<select data-model="counterMaterial"><option value="quartz">Cuarzo</option><option value="granite">Granito</option><option value="wood">Madera</option></select></label>
+          <label>Material del mesón<select data-model="counterMaterial"><option value="quartz">Cuarzo</option><option value="granite">Granito</option><option value="marble">Mármol</option><option value="sintered">Piedra sinterizada</option><option value="concrete">Cemento pulido</option><option value="steel">Acero inoxidable</option><option value="wood">Madera</option></select></label>
           <label>Color del mesón<input data-model="counterColor" type="color" value="#eee7da"></label>
         </div>
       </section>
 </template>
-<script src="storefront-design.js?v=orders"></script><script type="module">import{setupOrderTracking}from'./order-tracking.js?v=productplans';import{setupKitchenModel}from'./kitchen-model.js?v=fichas';import{setupPlanFiles}from'./plan-files.js';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
+<script src="storefront-design.js?v=orders"></script><script type="module">import{setupOrderTracking}from'./order-tracking.js?v=acabados';import{setupKitchenModel}from'./kitchen-model.js?v=acabados';import{setupPlanFiles}from'./plan-files.js';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
 let refreshVersion = 0;
 let userId = null;
 
