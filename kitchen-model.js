@@ -492,15 +492,16 @@ export function setupKitchenModel(container) {
         }
         if(['drawers','shelves','glasscabinet','oven','microwave'].includes(type)) {
           const mat=model.cabinetMaterial,col=model.cabinetColor,t=Math.min(2,width/5,depth/5,height/5),frontZ=width>=depth;
-          const face=(u,v,a,b,color,material)=>frontZ?box(x+u,y+v,z+depth-t,a,b,t,color,material,name):box(x+width-t,y+v,z+u,t,b,a,color,material,name);
+          const face=(u,v,a,b,color,material)=>frontZ?box(x+u,y+v,z+depth+0.15,a,b,t,color,material,name):box(x+width+0.15,y+v,z+u,t,b,a,color,material,name);
           const span=frontZ?width:depth;
           if(type==='oven'||type==='microwave'){box(x,y,z,width,height,depth,'#a6a8a8','steel',name);face(span*.08,height*.12,span*.84,height*.58,'#24282b','glass');face(span*.18,height*.76,span*.64,t,'#d0d0d0','steel');if(type==='oven')box(x,y+height,z,width,2,depth,'#24282b','glass',name);continue;}
           box(x,y,z,t,height,depth,col,mat,name);box(x+width-t,y,z,t,height,depth,col,mat,name);box(x,y,z,width,t,depth,col,mat,name);box(x,y+height-t,z,width,t,depth,col,mat,name);
-          if(type==='drawers'){for(let i=0;i<3;i++){face(1,i*height/3+1,span-2,height/3-2,col,mat);face(span*.35,i*height/3+height/4,span*.3,t,'#a9a9a9','steel');}}else{for(let i=1;i<3;i++)box(x,y+i*height/3,z,width,t,depth,col,mat,name);if(type==='glasscabinet'){face(2,2,span-4,height-4,'#a8d5df','glass');face(span/2-t/2,2,t,height-4,col,mat);}}
+          if(type==='drawers'){for(let i=0;i<3;i++){face(1,i*height/3+1,span-2,height/3-2,col,mat);face(span*.35,i*height/3+height/4,span*.3,t,'#a9a9a9','steel');}}else{for(let i=1;i<3;i++)box(x,y+i*height/3,z,width,t,depth,col,mat,name);if(type==='glasscabinet'){face(2,2,span-4,height-4,'#a8d5df','glass');if(frontZ)box(x+span/2-t/2,y+2,z+depth+t+0.3,t,height-4,t,col,mat,name);else box(x+width+t+0.3,y+2,z+span/2-t/2,t,height-4,t,col,mat,name);}}
           continue;
         }
         const fixture = {sink:'steel', cooktop:'glass', appliance:'steel'}[type];
         if (fixture) {
+          if(type==='sink'){const rim=Math.min(2,width/5,depth/5),sy=Math.max(88,y),sh=2;box(x,sy,z,width,sh,rim,'#bfc5c8','steel',name);box(x,sy,z+depth-rim,width,sh,rim,'#bfc5c8','steel',name);box(x,sy,z+rim,rim,sh,depth-2*rim,'#bfc5c8','steel',name);box(x+width-rim,sy,z+rim,rim,sh,depth-2*rim,'#bfc5c8','steel',name);box(x+rim,sy+0.2,z+rim,width-2*rim,0.5,depth-2*rim,'#58636a','steel',name);continue;}
           box(x,y,z,width,height,depth,finishes[fixture].color,fixture,name);
           continue;
         }
@@ -510,7 +511,7 @@ export function setupKitchenModel(container) {
         if (top && height > 3) {
           const counter = 'Mesón · ' + name;
           moduleNames.set(counter,index);
-          box(x-1,y+bodyHeight,z-1,width+2,3,depth+2,model.counterColor,model.counterMaterial,counter);
+          box(x,y+bodyHeight,z,width,3,depth,model.counterColor,model.counterMaterial,counter);
         }
       }
     } else {
