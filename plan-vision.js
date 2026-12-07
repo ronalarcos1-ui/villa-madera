@@ -52,7 +52,7 @@ export async function applyPlanVision(client, file, model, active, report, local
     if (error) {
       const result = await error.context?.json?.().catch(() => null);
       if (active()) report(messages[result?.code] || 'El análisis no está disponible en este momento. El plano queda como referencia.');
-      if(active()) {try {if(!await localPlan(file,model,active,report)&&active())report('No se detectaron contornos confirmados. Usa el trazado manual.');}catch{if(active())report('No se pudieron detectar contornos locales. Usa el trazado manual.');}}
+      if(active()) {try {if(!await localPlan(file,model,active,report)&&active())report((messages[result?.code]||'IA no disponible')+' El análisis local tampoco encontró contornos. Puedes reintentar con IA.');}catch{if(active())report('No se pudieron detectar contornos locales. Usa el trazado manual.');}}
       return;
     }
     const review=spatialReview(Array.isArray(data?.modules)?data.modules:[]);
