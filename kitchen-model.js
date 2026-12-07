@@ -27,7 +27,7 @@ const sides = [
 
 const moduleTypes = {
   base:'Gabinete bajo', upper:'Gabinete alto', island:'Isla',
-  sink:'Lavaplatos', cooktop:'Cubierta de cocción', appliance:'Electrodoméstico', wall:'Pared', door:'Puerta arquitectónica', window:'Ventana'
+  sink:'Lavaplatos', cooktop:'Cubierta de cocción', appliance:'Electrodoméstico', wall:'Pared', door:'Puerta arquitectónica', window:'Ventana', drawers:'Cajonera', shelves:'Estantería abierta', glasscabinet:'Gabinete de vidrio', oven:'Estufa con horno', microwave:'Microondas'
 };
 const moduleLimits = {
   x:[0,1600], z:[0,1600], y:[0,400], width:[4,1200], depth:[4,1200], height:[1,400]
@@ -467,7 +467,7 @@ export function setupKitchenModel(container) {
         const facing = rotate(normal);
         if (project(facing)[2] <= 1e-8) continue;
         const face = points.map(i => corners[i]);
-        faces.push({points: face, color, texture: finishes[material].texture, part, overhead: y >= upperBottom});
+        faces.push({points: face, color, texture: finishes[material]?.texture || 'solid', part, overhead: y >= upperBottom});
       }
     }
 
@@ -488,6 +488,15 @@ export function setupKitchenModel(container) {
         if(['wall','door','window'].includes(type)) {
           const color={wall:'#e8e4db',door:'#a58a69',window:'#a8d5df'}[type];
           box(x,y,z,width,height,depth,color,type==='window'?'glass':'',name);
+          continue;
+        }
+        if(['drawers','shelves','glasscabinet','oven','microwave'].includes(type)) {
+          const mat=model.cabinetMaterial,col=model.cabinetColor,t=Math.min(2,width/5,depth/5,height/5),frontZ=width>=depth;
+          const face=(u,v,a,b,color,material)=>frontZ?box(x+u,y+v,z+depth-t,a,b,t,color,material,name):box(x+width-t,y+v,z+u,t,b,a,color,material,name);
+          const span=frontZ?width:depth;
+          if(type==='oven'||type==='microwave'){box(x,y,z,width,height,depth,'#a6a8a8','steel',name);face(span*.08,height*.12,span*.84,height*.58,'#24282b','glass');face(span*.18,height*.76,span*.64,t,'#d0d0d0','steel');if(type==='oven')box(x,y+height,z,width,2,depth,'#24282b','glass',name);continue;}
+          box(x,y,z,t,height,depth,col,mat,name);box(x+width-t,y,z,t,height,depth,col,mat,name);box(x,y,z,width,t,depth,col,mat,name);box(x,y+height-t,z,width,t,depth,col,mat,name);
+          if(type==='drawers'){for(let i=0;i<3;i++){face(1,i*height/3+1,span-2,height/3-2,col,mat);face(span*.35,i*height/3+height/4,span*.3,t,'#a9a9a9','steel');}}else{for(let i=1;i<3;i++)box(x,y+i*height/3,z,width,t,depth,col,mat,name);if(type==='glasscabinet'){face(2,2,span-4,height-4,'#a8d5df','glass');face(span/2-t/2,2,t,height-4,col,mat);}}
           continue;
         }
         const fixture = {sink:'steel', cooktop:'glass', appliance:'steel'}[type];
