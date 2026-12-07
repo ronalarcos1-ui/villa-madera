@@ -50,12 +50,25 @@ export function setupKitchenModel(container) {
   const detail = section.querySelector('[data-finish-detail]');
   const sample = detail?.querySelector('canvas');
   const detailText = detail?.querySelector('p');
+  const pieceMaterial = detail?.querySelector('[data-piece-material]');
+  const pieceColor = detail?.querySelector('[data-piece-color]');
+  const doorButton = detail?.querySelector('[data-door-toggle]');
+  const clearPiece = detail?.querySelector('[data-piece-reset]');
+  const openDoors = new Set();
+  let partFinishes = {};
+  let pitch = 27;
+  let zoom = 1;
+  let panX = 0;
+  let panY = 0;
+  let drag = null;
   let selected = '';
   let drawnFaces = [];
   let partNames = [];
 
   function selectPart(name) {
     selected = name;
+    zoom = 1;
+    panX = panY = 0;
     if (inspect) inspect.value = name;
     draw();
   }
@@ -69,13 +82,77 @@ export function setupKitchenModel(container) {
     return inside;
   }
 
-  canvas.addEventListener('click', event => {
+  function pick(event) {
     const rect = canvas.getBoundingClientRect();
     const hit = drawnFaces.findLast(face => contains(face.points, event.clientX-rect.left, event.clientY-rect.top));
     if (hit?.part) selectPart(hit.part);
+  }
+
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || drag) return;
+    canvas.focus({preventScroll:true});
+    canvas.setPointerCapture(event.pointerId);
+    drag = {id: event.pointerId, x: event.clientX, y: event.clientY, moved: false};
   });
+  canvas.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    const dx = event.clientX-drag.x, dy = event.clientY-drag.y;
+    if (!drag.moved && Math.abs(dx)+Math.abs(dy) < 5) return;
+    drag = {id:event.pointerId, x:event.clientX, y:event.clientY, moved:true};
+    if (event.shiftKey) {
+      panX += dx;
+      panY += dy;
+    } else {
+      controls.angle.value = (Number(controls.angle.value)+dx*0.55+3600)%360;
+      pitch = Math.max(-10, Math.min(75, pitch+dy*0.35));
+      if (controls.pitch) controls.pitch.value = pitch;
+    }
+    draw();
+  });
+  canvas.addEventListener('pointerup', event => {
+    if (drag?.id !== event.pointerId) return;
+    if (!drag.moved) pick(event);
+    drag = null;
+  });
+  canvas.addEventListener('lostpointercapture', () => { drag = null; });
+  canvas.addEventListener('wheel', event => {
+    if (document.activeElement !== canvas) return;
+    event.preventDefault();
+    zoom = Math.max(0.5, Math.min(3, zoom * (event.deltaY < 0 ? 1.12 : 0.89)));
+    draw();
+  }, {passive:false});
+
+  if (pieceMaterial && pieceColor) {
+    pieceMaterial.replaceChildren(...Object.entries(finishes).map(([value, finish]) => new Option(finish.name, value)));
+    pieceMaterial.addEventListener('change', () => {
+      if (!selected) return;
+      partFinishes[selected] = {material:pieceMaterial.value, color:finishes[pieceMaterial.value].color};
+      draw();
+    });
+    pieceColor.addEventListener('input', () => {
+      if (!selected) return;
+      partFinishes[selected] = {material:pieceMaterial.value, color:pieceColor.value};
+      draw();
+    });
+  }
+  clearPiece?.addEventListener('click', () => {
+    delete partFinishes[selected];
+    draw();
+  });
+  doorButton?.addEventListener('click', () => {
+    if (!selected.startsWith('Puerta ')) return;
+    if (openDoors.has(selected)) openDoors.delete(selected);
+    else openDoors.add(selected);
+    draw();
+  });
+
   inspect?.addEventListener('change', () => selectPart(inspect.value));
-  resetView?.addEventListener('click', () => selectPart(''));
+  resetView?.addEventListener('click', () => {
+    controls.angle.value = 325;
+    pitch = 27;
+    if (controls.pitch) controls.pitch.value = pitch;
+    selectPart('');
+  });
 
   function read() {
     if (section.hidden) return null;
@@ -89,11 +166,19 @@ export function setupKitchenModel(container) {
     }
     model.cabinetColor = controls.cabinetColor.value;
     model.counterColor = controls.counterColor.value;
+    model.partFinishes = partFinishes;
     return model;
   }
 
   function reset(model = null) {
     selected = '';
+    partFinishes = Object.fromEntries(Object.entries(model?.partFinishes ?? {}).filter(([, finish]) =>
+      finish && Object.hasOwn(finishes, finish.material) && /^#[0-9a-f]{6}$/i.test(finish.color)));
+    openDoors.clear();
+    pitch = 27;
+    zoom = 1;
+    panX = panY = 0;
+    if (controls.pitch) controls.pitch.value = pitch;
     section.hidden = !model;
     for (const [name, [fallback]] of Object.entries(dimensions)) controls[name].value = model?.[name] ?? fallback;
     controls.cabinetMaterial.value = model?.cabinetMaterial || 'wood';
@@ -122,7 +207,7 @@ export function setupKitchenModel(container) {
     canvas.height = Math.round(height * pixelRatio);
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     const yaw = Number(controls.angle.value) * Math.PI / 180;
-    const elevation = 0.48;
+    const elevation = pitch*Math.PI/180;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
     const tilt = Math.sin(elevation), lift = Math.cos(elevation);
     const project = ([x, y, z]) => [
@@ -134,17 +219,28 @@ export function setupKitchenModel(container) {
     const vertices = [];
     const pieces = new Map();
 
-    function box(x, y, z, w, h, d, color, material, part) {
+    function box(x, y, z, w, h, d, color, material, part, hinge) {
+      const customized = Object.hasOwn(partFinishes, part) ? partFinishes[part] : null;
+      if (customized) ({color, material} = customized);
+      const rotate = ([px,py,pz]) => hinge ? [
+        px*Math.cos(hinge.angle) - pz*Math.sin(hinge.angle), py,
+        px*Math.sin(hinge.angle) + pz*Math.cos(hinge.angle)
+      ] : [px,py,pz];
       const corners = [
         [x,y,z], [x+w,y,z], [x+w,y,z+d], [x,y,z+d],
         [x,y+h,z], [x+w,y+h,z], [x+w,y+h,z+d], [x,y+h,z+d]
-      ].map(project);
+      ].map(point => {
+        if (!hinge) return project(point);
+        const [rx, ry, rz] = rotate([point[0]-hinge.x, point[1], point[2]-hinge.z]);
+        return project([rx+hinge.x, ry, rz+hinge.z]);
+      });
       vertices.push(...corners);
-      pieces.set(part, {corners, color, material});
+      pieces.set(part, {corners:[...(pieces.get(part)?.corners ?? []), ...corners], color, material});
       for (const {points, normal} of sides) {
-        if (project(normal)[2] <= 0) continue;
+        const facing = rotate(normal);
+        if (project(facing)[2] <= 0) continue;
         const face = points.map(i => corners[i]);
-        const [nx, ny, nz] = normal;
+        const [nx, ny, nz] = facing;
         faces.push({
           points: face, depth: face.reduce((sum, p) => sum + p[2], 0) / 4,
           light: 0.77 + ny * 0.16 - nx * 0.10 + nz * 0.07, color, material, part
@@ -159,8 +255,22 @@ export function setupKitchenModel(container) {
     const upperBottom = Math.max(116, totalHeight - 72);
     box(0, 0, 0, length, 7, depth-5, '#4e3c2e', model.cabinetMaterial, 'Zócalo principal');
     box(length-depth+5, 0, depth-5, depth-5, 7, returnLength-depth+5, '#4e3c2e', model.cabinetMaterial, 'Zócalo de retorno');
-    box(0, 7, 0, length, lowerHeight-7, depth, model.cabinetColor, model.cabinetMaterial, 'Gabinete bajo principal');
-    box(length-depth, 7, depth, depth, lowerHeight-7, returnLength-depth, model.cabinetColor, model.cabinetMaterial, 'Gabinete bajo de retorno');
+    function cabinet(x, y, z, w, h, d, returned, part) {
+      const panel = 2;
+      const pieces = [
+        [x,y,z,w,panel,d], [x,y+h-panel,z,w,panel,d],
+        [x,y+h*0.48,z,w,panel,d]
+      ];
+      if (returned) {
+        pieces.push([x+w-panel,y,z,panel,h,d], [x,y,z,w,h,panel], [x,y,z+d-panel,w,h,panel]);
+      } else {
+        pieces.push([x,y,z,w,h,panel], [x,y,z,panel,h,d], [x+w-panel,y,z,panel,h,d]);
+      }
+      for (const dimensions of pieces) box(...dimensions, model.cabinetColor, model.cabinetMaterial, part);
+    }
+
+    cabinet(0, 7, 0, length, lowerHeight-7, depth, false, 'Gabinete bajo principal');
+    cabinet(length-depth, 7, depth, depth, lowerHeight-7, returnLength-depth, true, 'Gabinete bajo de retorno');
     box(0, lowerHeight, 0, length, 4, depth+2, model.counterColor, model.counterMaterial, 'Mesón principal');
     box(length-depth-2, lowerHeight, depth+2, depth+2, 4, returnLength-depth-2, model.counterColor, model.counterMaterial, 'Mesón de retorno');
 
@@ -192,12 +302,17 @@ export function setupKitchenModel(container) {
         const part = 'Puerta ' + (baseY > lowerHeight ? 'alta' : 'baja') +
           (returned ? ' de retorno ' : ' principal ') + (i+1);
         const handle = 'Tirador · ' + part.toLowerCase();
+        const hinge = openDoors.has(part) ? {
+          x: returned ? at : position,
+          z: returned ? position : at,
+          angle: Math.PI*0.44
+        } : null;
         if (returned) {
-          box(at-2, panelY, position, 2, doorHeight, unit-2, model.cabinetColor, model.cabinetMaterial, part);
-          box(at-4, panelY+doorHeight*0.68, position+7, 2.2, 2.5, 11, finishes.hardware.color, 'hardware', handle);
+          box(at-2, panelY, position, 2, doorHeight, unit-2, model.cabinetColor, model.cabinetMaterial, part, hinge);
+          box(at-4, panelY+doorHeight*0.68, position+7, 2.2, 2.5, 11, finishes.hardware.color, 'hardware', handle, hinge);
         } else {
-          box(position, panelY, at, unit-2, doorHeight, 2, model.cabinetColor, model.cabinetMaterial, part);
-          box(position+7, panelY+doorHeight*0.68, at+2, 11, 2.5, 2.2, finishes.hardware.color, 'hardware', handle);
+          box(position, panelY, at, unit-2, doorHeight, 2, model.cabinetColor, model.cabinetMaterial, part, hinge);
+          box(position+7, panelY+doorHeight*0.68, at+2, 11, 2.5, 2.2, finishes.hardware.color, 'hardware', handle, hinge);
         }
       }
     }
@@ -205,8 +320,8 @@ export function setupKitchenModel(container) {
     fronts(length-depth, 0, 4, 76, depth, false);
     fronts(returnLength-depth, depth, 4, 76, length-depth, true);
     const upperHeight = totalHeight - upperBottom;
-    box(0, upperBottom, 0, length, upperHeight, upperDepth, model.cabinetColor, model.cabinetMaterial, 'Gabinete alto principal');
-    box(length-upperDepth, upperBottom, upperDepth, upperDepth, upperHeight, returnLength-upperDepth, model.cabinetColor, model.cabinetMaterial, 'Gabinete alto de retorno');
+    cabinet(0, upperBottom, 0, length, upperHeight, upperDepth, false, 'Gabinete alto principal');
+    cabinet(length-upperDepth, upperBottom, upperDepth, upperDepth, upperHeight, returnLength-upperDepth, true, 'Gabinete alto de retorno');
     fronts(length-upperDepth, 0, upperBottom, upperHeight-6, upperDepth, false);
     fronts(returnLength-upperDepth, upperDepth, upperBottom, upperHeight-6, length-upperDepth, true);
 
@@ -226,10 +341,10 @@ export function setupKitchenModel(container) {
     const complete = bounds(vertices);
     const frame = target ? bounds(target.corners) : complete;
     const overviewScale = fit(complete);
-    const scale = target ? Math.min(Math.max(fit(frame)*0.85, overviewScale*1.45), overviewScale*5) : overviewScale;
+    const scale = zoom * (target ? Math.min(Math.max(fit(frame)*0.85, overviewScale*1.45), overviewScale*5) : overviewScale);
     const point = ([x,y]) => [
-      width/2+(x-(frame.left+frame.right)/2)*scale,
-      height/2+(y-(frame.top+frame.bottom)/2)*scale
+      width/2+panX+(x-(frame.left+frame.right)/2)*scale,
+      height/2+panY+(y-(frame.top+frame.bottom)/2)*scale
     ];
 
     const background = context.createLinearGradient(0,0,0,height);
@@ -278,6 +393,15 @@ export function setupKitchenModel(container) {
       if (target) {
         const finish = finishes[target.material];
         detailText.textContent = selected + ' · ' + finish.name;
+        if (pieceMaterial) pieceMaterial.value = target.material;
+        if (pieceColor) pieceColor.value = target.color;
+        if (clearPiece) clearPiece.disabled = !Object.hasOwn(partFinishes, selected);
+        if (doorButton) {
+          const open = openDoors.has(selected);
+          doorButton.hidden = !selected.startsWith('Puerta ');
+          doorButton.textContent = open ? 'Cerrar puerta' : 'Abrir puerta';
+          doorButton.setAttribute('aria-pressed', String(open));
+        }
         const swatch = sample.getContext('2d');
         swatch.fillStyle = target.color;
         swatch.fillRect(0,0,sample.width,sample.height);
@@ -290,6 +414,7 @@ export function setupKitchenModel(container) {
   section.addEventListener('input', event => {
     const name = event.target.dataset.model;
     if (!name) return;
+    if (name === 'pitch') pitch = Number(event.target.value);
     if (name === 'cabinetMaterial') controls.cabinetColor.value = finishes[event.target.value].color;
     if (name === 'counterMaterial') controls.counterColor.value = finishes[event.target.value].color;
     draw();

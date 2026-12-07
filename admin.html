@@ -55,6 +55,12 @@ input[type="color"]{height:42px;padding:4px}
 .finish-detail{display:flex;align-items:center;gap:12px;padding:10px;margin-top:10px;border-radius:8px;background:#fff}
 .kitchen-model .finish-detail canvas{width:90px;height:72px;flex:0 0 auto}
 .finish-detail p{margin:0;overflow-wrap:anywhere;font-weight:650}
+.kitchen-model>canvas{cursor:grab;touch-action:none}
+.kitchen-model>canvas:active{cursor:grabbing}
+.kitchen-model>canvas:focus-visible{outline:2px solid #486a41;outline-offset:3px}
+.finish-detail{align-items:flex-start;flex-wrap:wrap}
+.piece-editor{flex:1;min-width:min(100%,185px)}
+.piece-editor button{width:auto}
 </style><header><a href="./">← Villa Madera</a></header><main><h1>Administración</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><p id="ownerOnly" hidden>Esta cuenta no tiene acceso a la administración de Villa Madera.</p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="orders">Cotizaciones y pedidos</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><div class="design-heading"><h2>Editor visual</h2><button id="newProduct" type="button">Nueva ficha</button></div><p id="catalogAction" role="status"></p>
 <details id="retiredProducts">
   <summary>Fichas retiradas</summary>
@@ -207,16 +213,25 @@ input[type="color"]{height:42px;padding:4px}
 <template id="kitchenModelTemplate">
       <section class="kitchen-model" aria-label="Modelo 3D de cocina en L" hidden>
         <h3>Modelo 3D · Cocina en L</h3>
-        <p>Toca una pieza en la vista 3D o elígela en la lista para acercarte al acabado.</p>
-        <canvas role="img" aria-label="Vista 3D de la cocina en L"></canvas>
+        <p>Arrastra para girar la vista, usa Mayús y arrastra para desplazarla, y haz clic en una pieza para editarla. Usa la rueda sobre el visor activo para acercar o alejar.</p>
+        <canvas tabindex="0" aria-label="Visor de la cocina en L"></canvas>
         <div class="finish-inspector">
           <label>Acercar a<select data-inspect-part aria-label="Seleccionar pieza"><option value="">Vista completa</option></select></label>
           <button data-reset-view type="button">Vista completa</button>
         </div>
         <div data-finish-detail class="finish-detail" hidden>
           <canvas width="256" height="256" role="img" aria-label="Muestra ampliada del acabado"></canvas>
-          <p role="status"></p>
+          <div class="piece-editor">
+            <p role="status"></p>
+            <div class="kitchen-controls">
+              <label>Material de la pieza<select data-piece-material></select></label>
+              <label>Color de la pieza<input data-piece-color type="color"></label>
+            </div>
+            <button data-door-toggle type="button" hidden>Abrir puerta</button>
+            <button data-piece-reset type="button">Usar acabado general</button>
+          </div>
         </div>
+        <label>Inclinación<input data-model="pitch" type="range" min="-10" max="75" value="27"></label>
         <label>Girar vista<input data-model="angle" type="range" min="0" max="360" value="325"></label>
         <div class="kitchen-controls">
           <label>Lado principal (cm)<input data-model="length" type="number" min="120" max="700" value="300" required></label>
@@ -230,7 +245,7 @@ input[type="color"]{height:42px;padding:4px}
         </div>
       </section>
 </template>
-<script src="storefront-design.js?v=orders"></script><script type="module">import{setupOrderTracking}from'./order-tracking.js?v=acabados';import{setupKitchenModel}from'./kitchen-model.js?v=acabados';import{setupPlanFiles}from'./plan-files.js';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
+<script src="storefront-design.js?v=orders"></script><script type="module">import{setupOrderTracking}from'./order-tracking.js?v=piezas';import{setupKitchenModel}from'./kitchen-model.js?v=piezas';import{setupPlanFiles}from'./plan-files.js';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
 let refreshVersion = 0;
 let userId = null;
 
