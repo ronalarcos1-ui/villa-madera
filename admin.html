@@ -75,7 +75,7 @@ input[type="color"]{height:42px;padding:4px}
 .material-manager button{width:auto}
 .material-manager p{margin:8px 0}
 .material-manager p:empty{display:none}
-</style><header><a href="./">← Villa Madera</a></header><main><h1>Administración</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><p id="ownerOnly" hidden>Esta cuenta no tiene acceso a la administración de Villa Madera.</p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="sketch">Importar plano</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="orders">Cotizaciones y pedidos</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><div class="design-heading"><h2>Editor visual</h2><button id="newProduct" type="button">Nueva ficha</button></div><p id="catalogAction" role="status"></p>
+</style><header><a href="./">← Villa Madera</a></header><main><h1>Administración</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><p id="ownerOnly" hidden>Esta cuenta no tiene acceso a la administración de Villa Madera.</p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="overview">Resumen empresarial</button><button type="button" data-tab="design">Diseñador de página</button><button type="button" data-tab="catalog">Productos y catálogo</button><button type="button" data-tab="inventory">Inventario de materia prima</button><button type="button" data-tab="finance">Contabilidad</button><button type="button" data-tab="costs">Costos y ganancias</button><button type="button" data-tab="customers">Clientes</button><button type="button" data-tab="quotes">Cotizaciones y facturas</button><button type="button" data-tab="agenda">Agenda de instalaciones</button><button type="button" data-tab="orders">Pedidos</button><button type="button" data-tab="sketch">Diseñador 3D</button><button type="button" data-tab="employees">Empleados y permisos</button><button type="button" data-tab="backups">Copias de seguridad</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="overview" hidden><h2>Resumen empresarial</h2><div data-business-content></div></section><section class="panel" id="catalog" hidden><h2>Productos y catálogo</h2><div data-business-content></div></section><section class="panel" id="inventory" hidden><h2>Inventario de materia prima</h2><div data-business-content></div></section><section class="panel" id="finance" hidden><h2>Contabilidad</h2><div data-business-content></div></section><section class="panel" id="costs" hidden><h2>Costos y ganancias</h2><div data-business-content></div></section><section class="panel" id="customers" hidden><h2>Clientes</h2><div data-business-content></div></section><section class="panel" id="quotes" hidden><h2>Cotizaciones y facturas</h2><div data-business-content></div></section><section class="panel" id="agenda" hidden><h2>Agenda de instalaciones</h2><div data-business-content></div></section><section class="panel" id="employees" hidden><h2>Empleados y permisos</h2><div data-business-content></div></section><section class="panel" id="backups" hidden><h2>Copias de seguridad</h2><div data-business-content></div></section><section class="panel" id="design" hidden><div class="design-heading"><h2>Editor visual</h2><button id="newProduct" type="button">Nueva ficha</button></div><p id="catalogAction" role="status"></p>
 <details id="retiredProducts">
   <summary>Fichas retiradas</summary>
   <p id="retiredProductStatus" role="status"></p>
@@ -333,7 +333,7 @@ async function refresh() {
     orderTracking.clear();
     sketchWorkspace.clear();
     for (const picker of Object.values(designImages)) picker.clear();
-    selectTab('design');
+    selectTab('overview');
     e('retiredProducts').open = false;
     e('retiredProductList').replaceChildren();
     e('retiredProductStatus').textContent = '';
@@ -352,7 +352,7 @@ async function refresh() {
   const loadEditor = isOwner && (e('owner').hidden || e('designFields').disabled);
 
   if (isOwner) {
-    if (e('owner').hidden) selectTab('design');
+    if (e('owner').hidden) selectTab(new URLSearchParams(location.search).get('inicio')==='diseno'?'design':'overview');
     e('configuration').append(e('accountForms'));
   }
   else {
@@ -791,9 +791,22 @@ e('retiredProducts').addEventListener('toggle', () => {
 });
 
 const tabs = document.querySelectorAll('[data-tab]');
+async function businessPanel(id){
+ const host=e(id)?.querySelector('[data-business-content]');if(!host)return;
+ host.replaceChildren();const p=document.createElement('p');host.append(p);
+ if(id==='overview'||id==='catalog'){
+ p.textContent='Cargando…';const {data,error}=await s.from('products').select('id,name,active,stock_quantity,price');if(error){p.textContent=error.message;return;}
+ p.textContent=id==='overview'?'Productos registrados: '+data.length+' · Publicados: '+data.filter(x=>x.active).length:'Productos registrados: '+data.length;
+ if(id==='catalog'){for(const x of data){const line=document.createElement('p');line.textContent=x.name+' · '+(x.active?'Publicado':'Retirado');host.append(line);}const b=document.createElement('button');b.textContent='Abrir editor de productos';b.onclick=()=>selectTab('design');host.append(b);}
+ }else if(id==='quotes'){p.textContent='Las cotizaciones existentes se gestionan en Pedidos. La emisión de comprobantes está pendiente.';const b=document.createElement('button');b.textContent='Abrir cotizaciones y pedidos';b.onclick=()=>{selectTab('orders');orderTracking.load()};host.append(b);}
+ else if(id==='backups'){p.textContent='Exportación de registros de base de datos (no incluye archivos multimedia).';const b=document.createElement('button');b.textContent='Descargar copia JSON';host.append(b);b.onclick=async()=>{b.disabled=true;try{const out={exported_at:new Date().toISOString()};for(const table of ['products','settings','records','order_tracking','product_plan_models']){out[table]=[];for(let offset=0;;offset+=500){const {data,error}=await s.from(table).select('*').order(table==='product_plan_models'?'product_id':'id').range(offset,offset+499);if(error)throw error;out[table].push(...data);if(data.length<500)break;}}const url=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='villa-madera-copia.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);p.textContent='Copia de registros preparada. Guárdala en un lugar privado.';}catch(err){p.textContent='No se pudo exportar: '+err.message;}finally{b.disabled=false;}};}
+ else{p.textContent='Módulo pendiente de implementación. No se han creado registros de prueba.';}
+}
+
 const orderTracking = setupOrderTracking(s);
 const sketchWorkspace = setupSketchWorkspace(s);
 function selectTab(id) {
+  businessPanel(id).catch(err=>say(err.message));
   for (const item of tabs) {
     const selected = item.dataset.tab === id;
     e(item.dataset.tab).hidden = !selected;
@@ -812,7 +825,7 @@ for (const tab of tabs) {
 
 window.addEventListener('pageshow', event => {
   if (event.persisted && !e('owner').hidden) {
-    selectTab('design');
+    selectTab('overview');
   }
 });
 
