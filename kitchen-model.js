@@ -77,16 +77,18 @@ export function setupKitchenModel(container) {
         renderer.shadowMap.enabled=true;
         renderer.shadowMap.type=T.PCFSoftShadowMap;
         renderer.toneMapping=T.ACESFilmicToneMapping;
+        renderer.toneMappingExposure=1.05;
         const scene=new T.Scene();
         scene.background=new T.Color('#eee8dd');
         const camera=new T.PerspectiveCamera(42,1,0.1,10000);
         const orbit=new OrbitControls(camera,renderer.domElement);
         const group=new T.Group(); scene.add(group);
-        scene.add(new T.HemisphereLight(0xffffff,0x776655,2.3));
-        const sun=new T.DirectionalLight(0xfff4df,3);
+        scene.add(new T.HemisphereLight(0xffffff,0xb8b2aa,2.0));
+        const sun=new T.DirectionalLight(0xfffaf3,2.0);
         sun.position.set(400,700,500); sun.castShadow=true;
         Object.assign(sun.shadow.camera,{left:-1800,right:1800,top:1800,bottom:-1800,far:4000});
         sun.shadow.mapSize.set(2048,2048); scene.add(sun);
+        renderer.domElement.style.cssText='display:block;width:100%;height:100%;border-radius:0;touch-action:none';
         realHost.append(renderer.domElement);
         const render=()=>{if(!realActive||!realHost.clientWidth)return; const w=realHost.clientWidth,h=realHost.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);};
         orbit.addEventListener('change',render);
@@ -121,9 +123,9 @@ export function setupKitchenModel(container) {
     const {T,group,camera,orbit,render}=engine;
     for(const child of [...group.children]){group.remove(child);child.geometry.dispose();child.material.map?.dispose();child.material.dispose();}
     for(const b of boxes){
-      const material=new T.MeshStandardMaterial({color:b.color,roughness:b.material==='steel'?0.28:0.7,metalness:b.material==='steel'?0.65:0});
+      const material=new T.MeshStandardMaterial({color:new T.Color(b.color).lerp(new T.Color('#c7bfb3'),0.12),roughness:b.material==='steel'?0.28:0.7,metalness:b.material==='steel'?0.65:0});
       const texture=finishTexture(finishes[b.material]?.texture);
-      if(texture){material.map=new T.CanvasTexture(texture);material.map.colorSpace=T.SRGBColorSpace;}
+      if(texture){const softened=document.createElement('canvas');softened.width=256;softened.height=256;const tc=softened.getContext('2d');tc.fillStyle='#ffffff';tc.fillRect(0,0,256,256);tc.globalAlpha=0.22;tc.drawImage(texture,0,0,256,256);material.map=new T.CanvasTexture(softened);material.map.colorSpace=T.SRGBColorSpace;material.map.anisotropy=Math.min(8,engine.renderer.capabilities.getMaxAnisotropy());}
       const mesh=new T.Mesh(new T.BoxGeometry(b.w,b.h,b.d),material);
       mesh.position.set(b.x+b.w/2,b.y+b.h/2,b.z+b.d/2);
       if(b.hinge){const dx=mesh.position.x-b.hinge.x,dz=mesh.position.z-b.hinge.z,a=b.hinge.angle;mesh.position.x=b.hinge.x+dx*Math.cos(a)-dz*Math.sin(a);mesh.position.z=b.hinge.z+dx*Math.sin(a)+dz*Math.cos(a);mesh.rotation.y=-a;}
@@ -133,7 +135,7 @@ export function setupKitchenModel(container) {
     const span=Math.max(size.x,size.y,size.z,50);
     const floor=new T.Mesh(new T.PlaneGeometry(span*3,span*3),new T.MeshStandardMaterial({color:0xc9bca9,roughness:0.95}));
     floor.rotation.x=-Math.PI/2;floor.position.set(center.x,-0.5,center.z);floor.receiveShadow=true;group.add(floor);
-    if(!engine.initialized){orbit.target.copy(center);camera.position.copy(center).add(new T.Vector3(span*1.4,span*1.05,span*1.5));orbit.update();engine.initialized=true;}
+    if(!engine.initialized){orbit.target.copy(center);camera.position.copy(center).add(new T.Vector3(span*1.35,span*0.85,span*1.65));orbit.update();engine.initialized=true;}
     render();
   }
 
