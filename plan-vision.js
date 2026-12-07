@@ -49,6 +49,32 @@ async function analysisCache(key,value){
  }catch{return null;}finally{db?.close();}
 }
 
+function buildRuns(data){
+ if(!Array.isArray(data.runs)||!data.runs.length||data.runs.length>4)throw Error('Qwen no identificó paredes válidas');
+ const modules=[], notes=[], walls=[];
+ for(const run of data.runs){
+ const {x,z,axis,front,length}=run;
+ if(![x,z,length].every(Number.isFinite)||x<0||z<0||length<30||length>1600||!['x','z'].includes(axis)||!(axis==='x'?['+z','-z']:['+x','-x']).includes(front))throw Error('Pared con geometría inválida');
+ walls.push({x,z,axis,front,length});
+ for(const level of ['lower','upper']){
+ if(!Array.isArray(run[level]))throw Error('Falta inventario de pared');
+ let end=0;
+ for(const m of [...run[level]].sort((a,b)=>a.offset-b.offset)){
+ const {offset,width,depth,height,type}=m;
+ if(![offset,width,depth,height].every(Number.isFinite)||offset<0||width<10||depth<10||height<5||offset+width>length+1||offset<end-1)throw Error('Módulos incompatibles con longitud de pared');
+ end=offset+width;
+ const y=level==='upper'?(Number.isFinite(m.y)?m.y:145):0;
+ modules.push({type,front,x:axis==='x'?x+offset:x+(front==='-x'?-depth:0),z:axis==='z'?z+offset:z+(front==='-z'?-depth:0),y,width:axis==='x'?width:depth,depth:axis==='x'?depth:width,height});
+ }
+ }
+ }
+ if(modules.some(m=>m.x<0||m.z<0)||!modules.length||modules.length>64)throw Error('Distribución fuera de límites');
+ return {modules,walls,estimated:true,structured:true,notes};
+}
+function confirmProposal(data,review,source,errors,active){
+ return new Promise(resolve=>{const d=document.createElement('dialog');d.style.cssText='max-width:min(90vw,650px);max-height:80vh;overflow:auto';const add=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;d.append(e);return e;};add('h3','Revisar distribución antes de generar 3D');add('p',source+' · '+(data.structured?'Paredes reconstruidas: '+data.walls.length:'Coordenadas directas: paredes no confirmadas'));for(const w of data.walls||[])add('p','Pared '+w.axis.toUpperCase()+': '+w.length+' cm, frente '+w.front);for(const s of [...errors,...review.notes,...review.fixes])add('p',s);add('p','Compara con el original. Las cotas, esquinas y elementos omitidos requieren confirmación humana.');const ok=add('button','Generar propuesta editable'),cancel=add('button','Cancelar y conservar modelo anterior');ok.type=cancel.type='button';const finish=v=>{d.remove();resolve(v&&active());};ok.onclick=()=>finish(true);cancel.onclick=()=>finish(false);d.oncancel=e=>{e.preventDefault();finish(false);};document.body.append(d);d.showModal();});
+}
+
 async function localVision(file,active,report){
  if(!file.type.startsWith('image/'))throw Error('IA local admite imágenes; para PDF usa reconocimiento técnico');
  const endpoint='http://127.0.0.1:11434';
@@ -60,10 +86,10 @@ async function localVision(file,active,report){
  if(!active())throw Error('Análisis cancelado');
  const img=await createImageBitmap(file);const canvas=document.createElement('canvas');const s=Math.min(1,1280/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*s));canvas.height=Math.max(1,Math.round(img.height*s));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close();
  report('IA local: interpretando imagen en tu computador. Puede tardar varios minutos…');
- const prompt='Analyze this kitchen drawing. Return JSON only with estimated:true and modules array. Each module has type (base,upper,drawers,island,oven,microwave,sink,cooktop,fridge,shelves,glasscabinet), x,y,z,width,depth,height in centimeters and front (+z,-z,+x,-x). x,z are footprint minimum coordinates, y is elevation above floor. Infer wall runs and corners from perspective, keep actual relative positions, do not invent unseen furniture. If unclear return empty modules. All dimensions positive, coordinates nonnegative.';
+ const prompt='Read the actual kitchen drawing. Identify wall lengths from dimension labels (convert mm to cm), then inventory each wall in order. JSON only: {"runs":[{"x":0,"z":0,"axis":"x","front":"+z","length":300,"lower":[{"type":"base","offset":0,"width":60,"depth":60,"height":88}],"upper":[]} ]}. Example schema only, never copy example dimensions. Each run starts at minimum coordinate along axis, x,z are back wall coordinates. Adjacent perpendicular runs must meet at corner; leave corner clearance so footprints do not overlap. offset is distance along wall. Upper items may specify y elevation. Types base,upper,drawers,oven,microwave,fridge,shelves,glasscabinet,appliance. Do not invent unseen items. Return empty runs if uncertain. All units cm.';
  const response=await fetch(endpoint+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(480000),body:JSON.stringify({model:chosen.name,stream:false,format:'json',messages:[{role:'user',content:prompt,images:[canvas.toDataURL('image/jpeg',.9).split(',')[1]]}],options:{temperature:0,num_predict:4096}})});
  if(!response.ok)throw Error('IA local HTTP '+response.status);
- const data=JSON.parse((await response.json()).message.content);return {...data,estimated:true};
+ const data=JSON.parse((await response.json()).message.content);return buildRuns(data);
 }
 
 export async function applyPlanVision(client, file, model, active, report, localOnly=false) {
@@ -75,7 +101,7 @@ export async function applyPlanVision(client, file, model, active, report, local
     const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
     const session=await client.auth.getSession();
     const uid=session.data?.session?.user?.id;
-    const key=uid?'vm-analysis-v1:'+uid+':'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''):'';
+    const key=uid?'vm-analysis-v2:'+uid+':'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''):'';
     let cached=await analysisCache(key);try{if(key&&!cached)cached=JSON.parse(sessionStorage.getItem(key)||'null');}catch{}
     const body = new FormData();
     body.set('file', file);
@@ -93,16 +119,17 @@ export async function applyPlanVision(client, file, model, active, report, local
     if(!active())return;
     if(!valid(data)){report(errors.join('; ')+'. No se generó un modelo nuevo. Usa análisis geométrico manual si lo deseas.');return;}
     const review=spatialReview(data.modules);
+    if(!await confirmProposal(data,review,source,errors,active)){if(active())report('Propuesta cancelada. Se conserva el modelo anterior.');return;}
     if (!model.applyLayout(review.modules, data?.estimated || review.fixes.length>0)) {
       report(messages.unsupported);
       await localPlan(file,model,active,report);
       return;
     }
-    if(key&&!cached){await analysisCache(key,data);try{sessionStorage.setItem(key,JSON.stringify(data));}catch{}}
+    if(key&&!cached&&data.structured&&!review.notes.length){await analysisCache(key,data);try{sessionStorage.setItem(key,JSON.stringify(data));}catch{}}
     if(review.notes.length||review.fixes.length){const d=document.createElement('dialog');d.style.cssText='max-width:min(90vw,600px);max-height:75vh;overflow:auto';const h=document.createElement('h3');h.textContent='Validación espacial de la propuesta';d.append(h);for(const line of [...review.fixes,...review.notes,'Revisa esquinas y elementos faltantes comparando con el original.']){const p=document.createElement('p');p.textContent=line;d.append(p);}const undo=document.createElement('button');undo.textContent='Restaurar coordenadas de IA';undo.onclick=()=>{if(active())model.applyLayout(data.modules,data.estimated);d.close();};const ok=document.createElement('button');ok.textContent='Conservar propuesta';ok.onclick=()=>d.close();d.append(undo,ok);d.onclose=()=>d.remove();document.body.append(d);d.showModal();}
     const received=data.modules.length, accepted=model.read()?.layoutModules?.length;
     const counts=Object.entries(data.modules.reduce((a,m)=>(a[m.type]=(a[m.type]||0)+1,a),{})).map(([k,v])=>k+': '+v).join(', ');
-    report((source+': ')+received+' módulos recibidos; '+(Number.isInteger(accepted)?accepted+' aceptados. ':'')+counts+'. '+(data.estimated?'Medidas estimadas. ':'')+'Compara con el plano original antes de guardar.');
+    report((errors.length?errors.join('; ')+'. ':'')+(source+': ')+received+' módulos recibidos; '+(Number.isInteger(accepted)?accepted+' aceptados. ':'')+counts+'. '+(data.estimated?'Medidas estimadas. ':'')+'Compara con el plano original antes de guardar.');
   } catch(e) {
     failure=String(e?.message||e).slice(0,180);
     if (active()) {report(failure+'. Intentando reconocimiento local…');try{if(!await localPlan(file,model,active,report)&&active())report(failure+'. Sin contornos confirmados. El modelo visible es anterior; no corresponde a un análisis confirmado del archivo actual.');}catch{if(active())report('No se pudo analizar el plano localmente. El modelo visible puede pertenecer al archivo anterior.');}}
