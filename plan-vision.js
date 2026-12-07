@@ -50,9 +50,9 @@ export async function applyPlanVision(client, file, model, active, report, local
       await localPlan(file,model,active,report);
       return;
     }
-    report(data.estimated
-      ? 'Modelo generado con medidas estimadas. Revisa los tamaños antes de guardarlo.'
-      : 'Modelo generado. Revisa las medidas y posiciones antes de guardarlo.');
+    const received=data.modules.length, accepted=model.read()?.layoutModules?.length;
+    const counts=Object.entries(data.modules.reduce((a,m)=>(a[m.type]=(a[m.type]||0)+1,a),{})).map(([k,v])=>k+': '+v).join(', ');
+    report('IA: '+received+' módulos recibidos; '+(Number.isInteger(accepted)?accepted+' aceptados. ':'')+counts+'. '+(data.estimated?'Medidas estimadas. ':'')+'Compara con el plano original antes de guardar.');
   } catch {
     if (active()) {report('Intentando reconocimiento local…');try{if(!await localPlan(file,model,active,report)&&active())report('No se identificaron muebles con suficiente claridad. Usa el trazado manual.');}catch{if(active())report('No se pudo analizar el plano localmente. Usa el trazado manual.');}}
   }
