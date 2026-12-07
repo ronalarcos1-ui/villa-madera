@@ -49,6 +49,23 @@ async function analysisCache(key,value){
  }catch{return null;}finally{db?.close();}
 }
 
+async function localVision(file,active,report){
+ if(!file.type.startsWith('image/'))throw Error('IA local admite imágenes; para PDF usa reconocimiento técnico');
+ const endpoint='http://127.0.0.1:11434';
+ const tags=await fetch(endpoint+'/api/tags',{signal:AbortSignal.timeout(3000)});
+ if(!tags.ok)throw Error('Ollama no disponible');
+ const list=(await tags.json()).models||[];
+ const chosen=list.find(m=>/^qwen2\.5vl:3b(?:-|$)/.test(m.name));
+ if(!chosen)throw Error('Falta instalar el modelo local qwen2.5vl:3b');
+ if(!active())throw Error('Análisis cancelado');
+ const img=await createImageBitmap(file);const canvas=document.createElement('canvas');const s=Math.min(1,1280/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*s));canvas.height=Math.max(1,Math.round(img.height*s));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close();
+ report('IA local: interpretando imagen en tu computador. Puede tardar varios minutos…');
+ const prompt='Analyze this kitchen drawing. Return JSON only with estimated:true and modules array. Each module has type (base,upper,drawers,island,oven,microwave,sink,cooktop,fridge,shelves,glasscabinet), x,y,z,width,depth,height in centimeters and front (+z,-z,+x,-x). x,z are footprint minimum coordinates, y is elevation above floor. Infer wall runs and corners from perspective, keep actual relative positions, do not invent unseen furniture. If unclear return empty modules. All dimensions positive, coordinates nonnegative.';
+ const response=await fetch(endpoint+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(240000),body:JSON.stringify({model:chosen.name,stream:false,format:'json',messages:[{role:'user',content:prompt,images:[canvas.toDataURL('image/jpeg',.9).split(',')[1]]}],options:{temperature:0,num_predict:4096}})});
+ if(!response.ok)throw Error('IA local HTTP '+response.status);
+ const data=JSON.parse((await response.json()).message.content);return {...data,estimated:true};
+}
+
 export async function applyPlanVision(client, file, model, active, report, localOnly=false) {
   if (!active()) return;
   if(localOnly){report('Analizando archivo localmente…');try{if(!await localPlan(file,model,active,report)&&active())report('Análisis local finalizado sin contornos confirmados. Si es un dibujo en perspectiva, usa análisis IA.');}catch(e){if(active())report('Error de análisis local: '+String(e?.message||e).slice(0,180));}return;}
@@ -62,11 +79,13 @@ export async function applyPlanVision(client, file, model, active, report, local
     let cached=await analysisCache(key);try{if(key&&!cached)cached=JSON.parse(sessionStorage.getItem(key)||'null');}catch{}
     const body = new FormData();
     body.set('file', file);
-    let timer;const {data,error}=cached?{data:cached,error:null}:await Promise.race([client.functions.invoke('interpret-plan',{body}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Tiempo de espera de IA agotado')),95000);})]).finally(()=>clearTimeout(timer));
+    let timer;let {data,error}=cached?{data:cached,error:null}:await Promise.race([client.functions.invoke('interpret-plan',{body}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Tiempo de espera de IA agotado')),95000);})]).finally(()=>clearTimeout(timer));
     if (!active()) return;
+    if(error){try{data=await localVision(file,active,report);if(Array.isArray(data?.modules)&&data.modules.length)error=null;}catch(e){failure=' Respaldo local: '+String(e?.message||e).slice(0,150);}}
+    if(!active())return;
     if (error) {
       const result = await error.context?.json?.().catch(() => null);
-      failure=(messages[result?.code]||'Error del servidor')+' (HTTP '+(error.context?.status||'desconocido')+').'; if(active())report(failure+' El modelo visible es anterior; no corresponde a un análisis confirmado del archivo actual.');
+      failure=(messages[result?.code]||'Error del servidor')+' (HTTP '+(error.context?.status||'desconocido')+').'+failure; if(active())report(failure+' El modelo visible es anterior; no corresponde a un análisis confirmado del archivo actual.');
       if(active()) {try {if(!await localPlan(file,model,active,report)&&active())report(failure+' El análisis local no encontró contornos confirmados. El modelo visible es anterior; no corresponde a un análisis confirmado del archivo actual.');}catch{if(active())report('No se pudieron detectar contornos locales. El modelo visible puede pertenecer al archivo anterior.');}}
       return;
     }
