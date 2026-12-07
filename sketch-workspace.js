@@ -1,6 +1,6 @@
-import {applyPlanVision} from './plan-vision.js?v=local2';
+import {applyPlanVision} from './plan-vision.js?v=local3';
 import {maxPlanSize, planTypes, planExtension, makePlanPackage} from './plan-package.js';
-import {setupKitchenModel} from './kitchen-model.js?v=studio3d6';
+import {setupKitchenModel} from './kitchen-model.js?v=local3';
 
 const storeName = 'drafts';
 
@@ -50,7 +50,7 @@ export function setupSketchWorkspace(client) {
   const trace=document.createElement('div');trace.hidden=true;
   const instructions=document.createElement('p');instructions.textContent='Calibra el ancho real de la imagen completa (cm), selecciona un tipo y arrastra sobre el plano para marcar un mueble.';
   const scale=document.createElement('input');scale.type='number';scale.min='1';scale.max='1600';scale.placeholder='Ancho real de imagen en cm';
-  const kind=document.createElement('select');for(const [v,t] of [['base','Gabinete bajo'],['upper','Gabinete alto'],['island','Isla'],['appliance','Electrodoméstico']])kind.add(new Option(t,v));
+  const kind=document.createElement('select');for(const [v,t] of [['base','Gabinete bajo'],['upper','Gabinete alto'],['island','Isla'],['appliance','Electrodoméstico'],['wall','Pared'],['door','Puerta'],['window','Ventana']])kind.add(new Option(t,v));
   const board=document.createElement('canvas');board.style.cssText='width:100%;height:auto;touch-action:none;background:white';
   const note=document.createElement('p');trace.append(instructions,scale,kind,board,note);reference.after(trace);
   let start=null;
@@ -60,7 +60,7 @@ export function setupSketchWorkspace(client) {
   board.onpointerdown=e=>{if(!scale.valueAsNumber||!scale.checkValidity()){note.textContent='Introduce el ancho real de la imagen primero.';return;}start=pos(e);board.setPointerCapture(e.pointerId);};
   board.onpointermove=e=>{if(start){const [x,z]=pos(e);paintTrace([start[0],start[1],x-start[0],z-start[1]]);}};
   board.onpointercancel=()=>{start=null;paintTrace();};
-  board.onpointerup=e=>{if(!start)return;const [x,z]=pos(e),s=scale.valueAsNumber/board.width;const item={type:kind.value,x:Math.min(x,start[0])*s,z:Math.min(z,start[1])*s,width:Math.abs(x-start[0])*s,depth:Math.abs(z-start[1])*s,y:kind.value==='upper'?145:0,height:kind.value==='upper'?70:88};start=null;const existing=model.read()?.layoutModules||[];if(item.width<4||item.depth<4||existing.length>=24){note.textContent='Área demasiado pequeña o límite de 24 módulos.';return;}model.applyLayout([...existing,item],true);note.textContent='Mueble agregado al modelo. Revisa las medidas y la escala.';};
+  board.onpointerup=e=>{if(!start)return;const [x,z]=pos(e),s=scale.valueAsNumber/board.width;const item={type:kind.value,x:Math.min(x,start[0])*s,z:Math.min(z,start[1])*s,width:Math.abs(x-start[0])*s,depth:Math.abs(z-start[1])*s,y:kind.value==='upper'?145:kind.value==='window'?90:0,height:({upper:70,wall:250,door:210,window:110}[kind.value]||88)};start=null;const existing=model.read()?.layoutModules||[];if(item.width<4||item.depth<4||existing.length>=24){note.textContent='Área demasiado pequeña o límite de 24 módulos.';return;}model.applyLayout([...existing,item],true);note.textContent='Mueble agregado al modelo. Revisa las medidas y la escala.';};
 
 
   function showPlan() {
