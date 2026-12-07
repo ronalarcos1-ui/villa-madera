@@ -427,33 +427,12 @@ async function loadSettings() {
 function setupLogoAccess() {
   const toggle = el('logoToggle');
   const link = el('logoAdmin');
-  const storageKey = 'sb-' + new URL(supabaseUrl).hostname.split('.')[0] + '-auth-token';
-  let client;
-  let checkVersion = 0;
+  toggle.disabled = false;
+  toggle.setAttribute('aria-label', 'Opciones de Villa Madera');
 
   function showLink(open) {
     link.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
-  }
-
-  async function refreshAccess() {
-    const version = ++checkVersion;
-    toggle.disabled = true;
-    toggle.setAttribute('aria-label', 'Villa Madera');
-    showLink(false);
-    try {
-      if (!localStorage.getItem(storageKey)) return;
-      if (!client) {
-        const {createClient} = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
-        client ??= createClient(supabaseUrl, key, {auth: {autoRefreshToken: false, detectSessionInUrl: false}});
-      }
-      const {data, error} = await client.from('vm_admins').select('user_id').limit(1).maybeSingle();
-      if (version !== checkVersion || error || !data) return;
-      toggle.disabled = false;
-      toggle.setAttribute('aria-label', 'Opciones de Villa Madera');
-    } catch {
-      // The catalog remains usable when a session cannot be verified.
-    }
   }
 
   toggle.addEventListener('click', () => showLink(link.hidden));
@@ -466,13 +445,9 @@ function setupLogoAccess() {
       toggle.focus();
     }
   });
-  window.addEventListener('storage', event => {
-    if (event.key === storageKey || event.key === null) refreshAccess();
-  });
   window.addEventListener('pageshow', event => {
-    if (event.persisted) refreshAccess();
+    if (event.persisted) showLink(false);
   });
-  refreshAccess();
 }
 
 el('search').addEventListener('input', render);
