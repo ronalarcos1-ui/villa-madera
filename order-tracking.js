@@ -1,3 +1,5 @@
+import {setupKitchenModel} from './kitchen-model.js';
+
 const orderStatuses = {
   quote: 'Cotización',
   confirmed: 'Confirmado',
@@ -25,6 +27,7 @@ export function setupOrderTracking(client) {
   const filter = element('orderFilter');
   const more = element('moreOrders');
   const close = element('closeOrder');
+  const kitchenModel = setupKitchenModel();
   const plans = client.storage.from('villa-order-plans');
   const planInput = element('orderPlans');
   const planStatus = element('orderPlansStatus');
@@ -41,6 +44,7 @@ export function setupOrderTracking(client) {
     currentId = record?.id || crypto.randomUUID();
     form.reset();
     resetPlans();
+    kitchenModel.reset(record?.preview_model);
     for (const name of ['customer', 'contact', 'details', 'status', 'total', 'paid']) {
       if (record) form.elements.namedItem(name).value = record[name] ?? '';
     }
@@ -54,6 +58,7 @@ export function setupOrderTracking(client) {
   function resetPlans() {
     planRequestId++;
     pendingPlans = [];
+    kitchenModel.reset();
     pendingList.replaceChildren();
     pendingList.hidden = true;
     savedList.replaceChildren();
@@ -96,6 +101,7 @@ export function setupOrderTracking(client) {
     }
     planInput.value = '';
     renderPendingPlans();
+    if (pendingPlans.length) kitchenModel.activate();
     planStatus.textContent = errors.length
       ? 'Archivos omitidos por formato o tamaño: ' + errors.join(', ')
       : '';
@@ -143,6 +149,7 @@ export function setupOrderTracking(client) {
         return item;
       }));
       savedList.hidden = !files.length;
+      if (files.length) kitchenModel.activate();
       planStatus.textContent = files.length ? 'Planos guardados' : 'Aún no hay planos guardados.';
     } catch {
       if (request === planRequestId) planStatus.textContent = 'No se pudieron cargar los planos. Vuelve a abrir el registro para reintentar.';
@@ -204,7 +211,7 @@ export function setupOrderTracking(client) {
     listStatus.textContent = 'Cargando registros…';
     try {
       let query = client.from('order_tracking')
-        .select('id,customer,contact,details,status,total,paid,created_at')
+        .select('id,customer,contact,details,status,total,paid,created_at,preview_model')
         .order('created_at', {ascending: false}).order('id', {ascending: false});
       if (filter.value) query = query.eq('status', filter.value);
       const {data, error} = await query.range(offset, offset + pageSize);
@@ -250,7 +257,7 @@ export function setupOrderTracking(client) {
       contact: values.get('contact').trim() || null,
       details: values.get('details').trim(),
       status: values.get('status'),
-      total, paid
+      total, paid, preview_model: kitchenModel.read()
     };
     if (!record.customer || !record.details) {
       message.textContent = 'Escribe el nombre del cliente y los detalles del pedido.';
