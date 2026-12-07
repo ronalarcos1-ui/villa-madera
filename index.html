@@ -143,6 +143,7 @@ function productCard(product) {
 
 const embeddedPreview = window.parent !== window && new URLSearchParams(location.search).has('preview');
 let previewCanEdit = false;
+const previewUpdates = new Map();
 const cartKey = 'villa-madera-cart';
 const maxQuantity = 99;
 const quantities = new Map();
@@ -279,6 +280,13 @@ function render() {
     : products.length ? 'No encontramos muebles con esos filtros.' : 'Aún no hay muebles publicados.';
 }
 
+function applyProductUpdate(updated) {
+  const index = products.findIndex(product => product.id === updated.id);
+  if (index < 0) products.push(updated);
+  else products[index] = updated;
+  products.sort((a, b) => a.name.localeCompare(b.name, 'es-CO'));
+}
+
 function updateCategories() {
   const categories = [...new Set(products.map(categoryOf).filter(Boolean))];
   const picker = el('category');
@@ -296,6 +304,8 @@ async function loadCatalog() {
   el('status').textContent = 'Cargando catálogo…';
   try {
     products = await get('products?select=*&active=eq.true&order=name');
+    for (const product of previewUpdates.values()) applyProductUpdate(product);
+    previewUpdates.clear();
     updateCategories();
     el('search').disabled = !products.length;
     catalogReady = true;
@@ -326,11 +336,14 @@ if (embeddedPreview) {
     }
     if (event.data?.type === 'villa-madera-product-updated') {
       const updated = event.data.product;
-      const index = products.findIndex(product => product.id === updated?.id);
-      if (index < 0) return;
-      products[index] = updated;
-      products.sort((a, b) => a.name.localeCompare(b.name, 'es-CO'));
+      if (!updated?.id) return;
+      if (!catalogReady) {
+        previewUpdates.set(updated.id, updated);
+        return;
+      }
+      applyProductUpdate(updated);
       updateCategories();
+      el('search').disabled = !products.length;
       render();
     }
   });

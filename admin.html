@@ -35,7 +35,9 @@ input[type="color"]{height:42px;padding:4px}
 .order-plans p{margin:6px 0}
 .order-plans ul{margin:8px 0;padding-left:20px;overflow-wrap:anywhere}
 .order-plans button{width:auto}
-</style><header><a href="./">← Villa Madera</a></header><main><h1>Mi cuenta</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="orders">Cotizaciones y pedidos</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><h2>Editor visual</h2><figure id="preview">
+.design-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.design-heading button{width:auto}
+</style><header><a href="./">← Villa Madera</a></header><main><h1>Mi cuenta</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="orders">Cotizaciones y pedidos</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><div class="design-heading"><h2>Editor visual</h2><button id="newProduct" type="button">Nueva ficha</button></div><figure id="preview">
   <iframe id="previewFrame" title="Vista previa de Villa Madera"></iframe>
   <figcaption>Vista previa de la tienda. Usa «Editar producto» en el cuadro que quieras cambiar.</figcaption>
 </figure>
@@ -101,7 +103,7 @@ input[type="color"]{height:42px;padding:4px}
 </section>
 <section class="panel" id="property" hidden><form id="transfer"><h2>Transferir propiedad</h2><p>La otra cuenta debe estar registrada y verificada. Perderás tus permisos administrativos.</p><label>Correo del nuevo dueño<input id="target" type="email" required></label><button>Transferir propiedad</button></form></section></div></section><button id="logout">Cerrar sesión</button></section></main>
 <dialog id="productDialog" aria-labelledby="productHeading">
-  <h2 id="productHeading">Editar producto</h2>
+  <h2 id="productHeading">Ficha de producto</h2>
   <p id="productStatus" role="status"></p>
   <form id="productForm">
     <fieldset id="productFields" disabled>
@@ -121,7 +123,7 @@ input[type="color"]{height:42px;padding:4px}
         <p id="productFileStatus" role="status"></p>
       </div>
       <label>Enlace HTTPS de la foto (opcional)<input id="productImage" type="text" inputmode="url" placeholder="https://…"></label>
-      <button>Guardar producto</button>
+      <button id="saveProduct">Guardar producto</button>
     </fieldset>
     <button id="closeProduct" type="button">Cerrar</button>
   </form>
@@ -254,7 +256,7 @@ function loadDesign(settings) {
   for (const picker of Object.values(designImages)) picker.refresh();
   e('wa').value = settings.whatsapp || '';
   e('designFields').disabled = false;
-  if (!frame.hasAttribute('src')) frame.src = './index.html?preview=1';
+  if (!frame.hasAttribute('src')) frame.src = './index.html?preview=1&version=fichas';
   preview();
 }
 
@@ -379,10 +381,12 @@ const productStatus = e('productStatus');
 const productFields = e('productFields');
 const productColumns = 'id,name,category,description,price,image,dimensions,materials,colors,stock_quantity';
 let productId = null;
+let creatingProduct = false;
 let originalImage = '';
 let savingProduct = false;
 const productPhoto = imagePicker('product', 'productImage', 'productPhoto');
 
+e('newProduct').addEventListener('click', () => openProduct());
 e('closeProduct').addEventListener('click', () => productDialog.close());
 productDialog.addEventListener('cancel', event => { if (savingProduct) event.preventDefault(); });
 productDialog.addEventListener('close', () => {
@@ -391,12 +395,21 @@ productDialog.addEventListener('close', () => {
 });
 
 async function openProduct(id) {
-  productId = id;
-  productFields.disabled = true;
+  if (productDialog.open || e('owner').hidden) return;
+  creatingProduct = !id;
+  productId = id || crypto.randomUUID();
+  originalImage = '';
+  productFields.disabled = !creatingProduct;
   e('productForm').reset();
-  productPhoto.refresh();
-  productStatus.textContent = 'Cargando producto…';
+  productPhoto.clear();
+  e('productHeading').textContent = creatingProduct ? 'Nueva ficha de producto' : 'Editar producto';
+  e('saveProduct').textContent = creatingProduct ? 'Publicar ficha' : 'Guardar producto';
+  productStatus.textContent = creatingProduct ? '' : 'Cargando producto…';
   productDialog.showModal();
+  if (creatingProduct) {
+    e('productName').focus();
+    return;
+  }
   e('closeProduct').focus();
   try {
     const {data, error} = await s.from('products').select(productColumns).eq('id', id).single();
@@ -461,9 +474,18 @@ e('productForm').onsubmit = async event => {
   productStatus.textContent = file ? 'Subiendo foto y guardando…' : 'Guardando…';
   try {
     if (file) changes.image = await uploadImage(productId, file);
-    const {data, error} = await s.from('products').update(changes).eq('id', productId).select().single();
+    const table = s.from('products');
+    const request = creatingProduct
+      ? table.upsert({id: productId, active: true, ...changes})
+      : table.update(changes).eq('id', productId);
+    const {data, error} = await request.select().single();
     if (error || !data) throw error || new Error('No se pudo actualizar el producto.');
     frame.contentWindow?.postMessage({type: 'villa-madera-product-updated', product: data}, location.origin);
+    if (creatingProduct) {
+      creatingProduct = false;
+      e('productHeading').textContent = 'Editar producto';
+      e('saveProduct').textContent = 'Guardar producto';
+    }
     originalImage = data.image ?? '';
     e('productImage').value = originalImage;
     productPhoto.clear();
