@@ -25,7 +25,7 @@
   function apply(settings) {
     const design = {...defaults, ...settings.design};
     const byId = id => document.getElementById(id);
-    byId('brand').textContent = (settings.title || 'Villa Madera') + ' · EBANISTERÍA';
+    byId('brand').textContent = settings.title || 'Villa Madera';
     document.querySelector('header').style.backgroundColor =
       /^#[0-9a-f]{6}$/i.test(settings.color) ? settings.color : '';
     document.body.style.fontFamily = Object.hasOwn(fonts, design.font) ? fonts[design.font] : fonts.system;
