@@ -170,7 +170,7 @@ input[type="color"]{height:42px;padding:4px}
   <form id="productForm">
     <fieldset id="productFields" disabled>
       <label>Nombre<input id="productName" required></label>
-      <label>Categoría<input id="productCategory" required></label>
+      <label>Categoría<select id="productCategory" required><option value="">Selecciona dónde publicar</option><option>Repisas</option><option>Recepciones</option><option>Escritorios</option><option>Habitaciones</option><option>Cocinas</option><option>Puertas y ventanas</option><option>Muebles bar</option></select></label>
       <label>Descripción del producto<textarea id="productDescription" rows="4"></textarea></label>
       <div class="order-plans">
         <label for="productPlans">Planos del trabajo (opcional)</label>
@@ -591,6 +591,7 @@ async function openProduct(id) {
     if (productId !== id || !productDialog.open) return;
     if (error || !data) throw error || new Error();
     e('productName').value = data.name;
+    if(!Array.from(e('productCategory').options).some(o=>o.value===data.category))e('productCategory').add(new Option(data.category,data.category));
     e('productCategory').value = data.category;
     e('productDescription').value = data.description ?? '';
     e('productPrice').value = data.price ?? '';
