@@ -12,28 +12,14 @@ const messages = {
 async function localPlan(file,model,active,report){
   let img;
   if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)){report('Preparando PDF para reconocimiento local…');const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';const doc=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;try{const page=await doc.getPage(1);const v=page.getViewport({scale:1});const viewport=page.getViewport({scale:Math.min(2,1600/Math.max(v.width,v.height))});const pageCanvas=document.createElement('canvas');pageCanvas.width=Math.ceil(viewport.width);pageCanvas.height=Math.ceil(viewport.height);await page.render({canvasContext:pageCanvas.getContext('2d'),viewport}).promise;img=await createImageBitmap(pageCanvas);}finally{await doc.destroy();}}else if(file.type.startsWith('image/'))img=await createImageBitmap(file);else return false;
-  const canvas=document.createElement('canvas'),s=Math.min(1,1000/Math.max(img.width,img.height));
+  const canvas=document.createElement('canvas'),s=Math.min(1,700/Math.max(img.width,img.height));
   canvas.width=Math.round(img.width*s);canvas.height=Math.round(img.height*s);
   const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);img.close();
   const w=canvas.width,h=canvas.height,d=ctx.getImageData(0,0,w,h).data;
   const ink=(x,y)=>{const i=(y*w+x)*4;return d[i+3]>128&&(d[i]+d[i+1]+d[i+2])/3<155;};
-  const lines=(horizontal)=>{const out=[],outer=horizontal?h:w,inner=horizontal?w:h;for(let a=1;a<outer-1;a++){let start=-1,last=-1;for(let b=0;b<inner;b++){if(horizontal?ink(b,a):ink(a,b)){if(start<0)start=b;last=b;}if(start>=0&&(b-last>2||b===inner-1)){if(last-start>=inner*.035)out.push({a,start,end:last});start=-1;}}}return out.sort((a,b)=>(b.end-b.start)-(a.end-a.start)).slice(0,180);};
+  const lines=(horizontal)=>{const out=[],outer=horizontal?h:w,inner=horizontal?w:h;for(let a=1;a<outer-1;a++){let start=-1,last=-1;for(let b=0;b<inner;b++){if(horizontal?ink(b,a):ink(a,b)){if(start<0)start=b;last=b;}if(start>=0&&(b-last>2||b===inner-1)){if(last-start>=inner*.035)out.push({a,start,end:last});start=-1;}}}return out.sort((a,b)=>(b.end-b.start)-(a.end-a.start)).slice(0,90);};
   const H=lines(true),V=lines(false),rects=[];
-  for(let i=0;i<H.length;i++)for(let j=i+1;j<H.length;j++){const a=H[i],b=H[j],top=Math.min(a.a,b.a),bottom=Math.max(a.a,b.a),dy=bottom-top;if(dy<h*.035||dy>h*.85)continue;const left=Math.round((a.start+b.start)/2),right=Math.round((a.end+b.end)/2),dx=right-left;if(dx<w*.035||dx>w*.85||Math.abs(a.start-b.start)>5||Math.abs(a.end-b.end)>5)continue;const side=x=>V.some(v=>Math.abs(v.a-x)<=4&&v.start<=top+5&&v.end>=bottom-5);if(!side(left)||!side(right))continue;if(rects.some(r=>Math.abs(r.left-left)<7&&Math.abs(r.top-top)<7&&Math.abs(r.right-right)<7&&Math.abs(r.bottom-bottom)<7))continue;rects.push({left,right,top,bottom});}
-  // Optional OpenCV contour detector; retain native detector if CDN fails.
-  if(active()){
-    let src,gray,binary,contours,hierarchy;
-    try{
-      const lib=await Promise.race([import('https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/+esm'),new Promise((_,reject)=>setTimeout(()=>reject(Error('OpenCV timeout')),8000))]);
-      const cv=await Promise.race([Promise.resolve(lib.default||lib),new Promise((_,reject)=>setTimeout(()=>reject(Error('OpenCV init timeout')),8000))]);
-      if(cv.Mat&&cv.imread){
-        src=cv.imread(canvas);gray=new cv.Mat();binary=new cv.Mat();contours=new cv.MatVector();hierarchy=new cv.Mat();
-        cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);cv.threshold(gray,binary,0,255,cv.THRESH_BINARY_INV|cv.THRESH_OTSU);
-        cv.findContours(binary,contours,hierarchy,cv.RETR_LIST,cv.CHAIN_APPROX_SIMPLE);
-        for(let i=0;i<Math.min(contours.size(),3000);i++){const q=contours.get(i);try{const b=cv.boundingRect(q),area=cv.contourArea(q);if(b.width<w*.025||b.height<h*.025||b.width>w*.85||b.height>h*.85||area/(b.width*b.height)<.65)continue;const r={left:b.x,right:b.x+b.width,top:b.y,bottom:b.y+b.height};if(!rects.some(t=>Math.abs(t.left-r.left)<8&&Math.abs(t.right-r.right)<8&&Math.abs(t.top-r.top)<8&&Math.abs(t.bottom-r.bottom)<8))rects.push(r);}finally{q.delete();}}
-      }
-    }catch{}finally{for(const m of [src,gray,binary,contours,hierarchy])m?.delete();}
-  }
+  for(let i=0;i<H.length;i++){if(i%5===0){await new Promise(resolve=>setTimeout(resolve,0));if(!active())return false;}for(let j=i+1;j<H.length;j++){const a=H[i],b=H[j],top=Math.min(a.a,b.a),bottom=Math.max(a.a,b.a),dy=bottom-top;if(dy<h*.035||dy>h*.85)continue;const left=Math.round((a.start+b.start)/2),right=Math.round((a.end+b.end)/2),dx=right-left;if(dx<w*.035||dx>w*.85||Math.abs(a.start-b.start)>5||Math.abs(a.end-b.end)>5)continue;const side=x=>V.some(v=>Math.abs(v.a-x)<=4&&v.start<=top+5&&v.end>=bottom-5);if(!side(left)||!side(right))continue;if(rects.some(r=>Math.abs(r.left-left)<7&&Math.abs(r.top-top)<7&&Math.abs(r.right-right)<7&&Math.abs(r.bottom-bottom)<7))continue;rects.push({left,right,top,bottom});}}
   if(!active()||!rects.length)return false;
   const dialog=document.createElement('dialog');const title=document.createElement('p');title.textContent='Se detectaron '+rects.length+' contornos rectangulares. Confirma los elementos detectados y su tipo; descarta textos y símbolos.';dialog.append(title);
   const preview=document.createElement('canvas');preview.width=w;preview.height=h;preview.style.cssText='width:100%;max-height:45vh;object-fit:contain';dialog.append(preview);const pc=preview.getContext('2d');
