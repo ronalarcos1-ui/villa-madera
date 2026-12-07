@@ -1,6 +1,6 @@
-import {applyPlanVision} from './plan-vision.js?v=local15';
+import {applyPlanVision} from './plan-vision.js?v=local16';
 import {maxPlanSize, planTypes, planExtension, makePlanPackage} from './plan-package.js';
-import {setupKitchenModel} from './kitchen-model.js?v=local15';
+import {setupKitchenModel} from './kitchen-model.js?v=local16';
 
 const storeName = 'drafts';
 
