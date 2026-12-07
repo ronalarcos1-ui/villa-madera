@@ -420,15 +420,6 @@ export function setupKitchenModel(container) {
   }
 
 
-  const manual=document.createElement('div');manual.style.cssText='padding:10px;background:white;border-radius:8px';
-  const type=document.createElement('select');for(const [id,name] of Object.entries(moduleTypes))type.add(new Option(name,id));
-  const fields={};for(const [key,label,value] of [['x','Posición X',0],['z','Posición Z',0],['y','Elevación',0],['width','Ancho',60],['depth','Fondo',60],['height','Alto',88]]){const l=document.createElement('label');l.textContent=label+' (cm)';const i=document.createElement('input');i.type='number';i.min=moduleLimits[key][0];i.max=moduleLimits[key][1];i.value=value;i.step='any';l.append(i);fields[key]=i;manual.append(l);}
-  const heading=document.createElement('h4');heading.textContent='Agregar módulos personalizados';manual.prepend(heading,type);
-  const add=document.createElement('button');add.type='button';add.textContent='Agregar mueble';manual.append(add);
-  const remove=document.createElement('button');remove.type='button';remove.textContent='Eliminar módulo seleccionado';manual.append(remove);
-  const msg=document.createElement('p');manual.append(msg);section.append(manual);
-  add.onclick=()=>{if(layoutModules.length>=64){msg.textContent='Máximo 64 módulos.';return;}const item={type:type.value,...Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,i.valueAsNumber]))};if(!normalizeModules([item]).length||Object.values(fields).some(i=>!i.checkValidity())){msg.textContent='Revisa las medidas.';return;}applyLayout([...layoutModules,item],true);msg.textContent='Mueble agregado.';};
-  remove.onclick=()=>{if(selectedModule<0){msg.textContent='Selecciona un módulo en la lista de piezas.';return;}const next=layoutModules.filter((_,i)=>i!==selectedModule);if(next.length)applyLayout(next,true);else startEmpty();msg.textContent='Módulo eliminado.';};
   let emptyLayout=false;
   function startEmpty(){reset({});emptyLayout=true;layoutModules=[];section.querySelector('h3').textContent='Modelo personalizado · agrega muebles';draw();}
 
