@@ -1,0 +1,141 @@
+import {setupKitchenModel} from './kitchen-model.js?v=piezas';
+
+const planTypes = {
+  pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+  png: 'image/png', webp: 'image/webp'
+};
+const maxPlanSize = 20 * 1024 * 1024;
+const storeName = 'drafts';
+
+function openDraftDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('villa-madera-sketches', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(storeName);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error('Almacenamiento ocupado'));
+  });
+}
+
+async function draftTransaction(mode, action) {
+  const database = await openDraftDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = database.transaction(storeName, mode);
+      const request = action(transaction.objectStore(storeName));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error);
+      transaction.onerror = () => reject(transaction.error);
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export function setupSketchWorkspace() {
+  const element = id => document.getElementById(id);
+  const input = element('sketchPlan');
+  const importButton = element('sketchImport');
+  const save = element('sketchSave');
+  const image = element('sketchImage');
+  const link = element('sketchReference');
+  const reference = element('sketchFile');
+  const status = element('sketchStatus');
+  const title = element('sketchTitle');
+  const model = setupKitchenModel(element('sketchModel'));
+  let account = null;
+  let generation = 0;
+  let plan = null;
+  let previewUrl = '';
+  let loading = false;
+
+  function showPlan() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = plan ? URL.createObjectURL(plan.blob) : '';
+    reference.hidden = !plan;
+    image.hidden = !plan || plan.blob.type === 'application/pdf';
+    if (image.hidden) image.removeAttribute('src');
+    else image.src = previewUrl;
+    if (plan) {
+      link.href = previewUrl;
+      link.textContent = 'Abrir referencia · ' + plan.name;
+    } else link.removeAttribute('href');
+  }
+
+  function clear() {
+    generation++;
+    account = null;
+    plan = null;
+    loading = false;
+    title.value = '';
+    input.value = '';
+    status.textContent = '';
+    importButton.disabled = true;
+    save.disabled = true;
+    model.reset();
+    showPlan();
+  }
+
+  async function open(ownerId) {
+    if (!ownerId || ownerId === account) return;
+    clear();
+    account = ownerId;
+    const current = generation;
+    loading = true;
+    status.textContent = 'Cargando borrador…';
+    try {
+      const draft = await draftTransaction('readonly', store => store.get(ownerId));
+      if (current !== generation) return;
+      title.value = draft?.title ?? '';
+      plan = draft?.plan ?? null;
+      showPlan();
+      model.reset(draft?.model);
+      status.textContent = draft ? 'Borrador recuperado de este navegador.' : '';
+    } catch {
+      if (current === generation) status.textContent = 'No se pudo leer el borrador guardado. Puedes trabajar en un boceto nuevo.';
+    } finally {
+      if (current === generation) {
+        model.activate();
+        loading = false;
+        importButton.disabled = false;
+        save.disabled = false;
+      }
+    }
+  }
+
+  importButton.addEventListener('click', () => input.click());
+  input.addEventListener('change', () => {
+    const file = input.files[0];
+    input.value = '';
+    if (!account || !file) return;
+    const format = file.name.split('.').at(-1).toLowerCase();
+    if (!Object.hasOwn(planTypes, format) || !file.size || file.size > maxPlanSize) {
+      status.textContent = 'Elige un PDF, JPG, PNG o WebP de hasta 20 MB.';
+      return;
+    }
+    plan = {name: file.name, blob: file.slice(0, file.size, planTypes[format])};
+    showPlan();
+    model.activate();
+    status.textContent = 'Plano abierto como referencia. Ajusta el modelo y guarda tu borrador.';
+  });
+  image.addEventListener('error', () => { image.hidden = true; });
+
+  save.addEventListener('click', async () => {
+    if (!account || loading) return;
+    const owner = account;
+    const current = generation;
+    const draft = {title: title.value.trim(), plan, model: model.read()};
+    save.disabled = true;
+    status.textContent = 'Guardando borrador…';
+    try {
+      await draftTransaction('readwrite', store => store.put(draft, owner));
+      if (current === generation) status.textContent = 'Borrador guardado en este navegador.';
+    } catch {
+      if (current === generation) status.textContent = 'No se pudo guardar en este navegador. Tu boceto sigue abierto.';
+    } finally {
+      if (current === generation) save.disabled = false;
+    }
+  });
+
+  return {open, clear};
+}

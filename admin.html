@@ -61,7 +61,13 @@ input[type="color"]{height:42px;padding:4px}
 .finish-detail{align-items:flex-start;flex-wrap:wrap}
 .piece-editor{flex:1;min-width:min(100%,185px)}
 .piece-editor button{width:auto}
-</style><header><a href="./">← Villa Madera</a></header><main><h1>Administración</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><p id="ownerOnly" hidden>Esta cuenta no tiene acceso a la administración de Villa Madera.</p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="orders">Cotizaciones y pedidos</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><div class="design-heading"><h2>Editor visual</h2><button id="newProduct" type="button">Nueva ficha</button></div><p id="catalogAction" role="status"></p>
+.sketch-actions{display:flex;flex-wrap:wrap;gap:10px}
+.sketch-actions button{width:auto}
+#sketchFile{margin:12px 0;padding:12px;background:#faf7f0;border-radius:8px}
+#sketchImage{display:block;max-width:100%;max-height:300px;object-fit:contain;margin-bottom:8px}
+#sketchReference{overflow-wrap:anywhere}
+.sketch-hint{margin:4px 0;color:#64594f}
+</style><header><a href="./">← Villa Madera</a></header><main><h1>Administración</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><p id="ownerOnly" hidden>Esta cuenta no tiene acceso a la administración de Villa Madera.</p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="sketch">Importar plano</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="orders">Cotizaciones y pedidos</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><div class="design-heading"><h2>Editor visual</h2><button id="newProduct" type="button">Nueva ficha</button></div><p id="catalogAction" role="status"></p>
 <details id="retiredProducts">
   <summary>Fichas retiradas</summary>
   <p id="retiredProductStatus" role="status"></p>
@@ -115,6 +121,23 @@ input[type="color"]{height:42px;padding:4px}
   </fieldset>
   <p id="saveStatus" role="status"></p>
 </form>
+</section>
+<section class="panel" id="sketch" hidden>
+  <h2>Bocetos 3D</h2>
+  <p>Importa un plano como referencia o ajusta directamente el modelo de cocina en L. El borrador se guarda en este navegador.</p>
+  <label>Nombre del boceto <input id="sketchTitle" maxlength="120" placeholder="Ej. Cocina para cotizar"></label>
+  <div class="sketch-actions">
+    <button id="sketchImport" type="button" disabled>Importar plano</button>
+    <button id="sketchSave" type="button" disabled>Guardar borrador</button>
+  </div>
+  <input id="sketchPlan" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" hidden>
+  <p class="sketch-hint">PDF, JPG, PNG o WebP de hasta 20 MB.</p>
+  <p id="sketchStatus" role="status"></p>
+  <figure id="sketchFile" hidden>
+    <img id="sketchImage" alt="Plano de referencia" hidden>
+    <figcaption><a id="sketchReference" target="_blank" rel="noopener"></a></figcaption>
+  </figure>
+  <div id="sketchModel"></div>
 </section>
 <section class="panel" id="configuration" hidden>
   <h2>Configuración de la cuenta</h2>
@@ -245,7 +268,7 @@ input[type="color"]{height:42px;padding:4px}
         </div>
       </section>
 </template>
-<script src="storefront-design.js?v=orders"></script><script type="module">import{setupOrderTracking}from'./order-tracking.js?v=piezas';import{setupKitchenModel}from'./kitchen-model.js?v=piezas';import{setupPlanFiles}from'./plan-files.js';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
+<script src="storefront-design.js?v=orders"></script><script type="module">import{setupSketchWorkspace}from'./sketch-workspace.js';import{setupOrderTracking}from'./order-tracking.js?v=piezas';import{setupKitchenModel}from'./kitchen-model.js?v=piezas';import{setupPlanFiles}from'./plan-files.js';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
 let refreshVersion = 0;
 let userId = null;
 
@@ -267,6 +290,7 @@ async function refresh() {
     if (productDialog.open) productDialog.close();
     e('designFields').disabled = true;
     orderTracking.clear();
+    sketchWorkspace.clear();
     for (const picker of Object.values(designImages)) picker.clear();
     selectTab('design');
     e('retiredProducts').open = false;
@@ -294,6 +318,7 @@ async function refresh() {
     e('owner').before(e('accountForms'));
     e('designFields').disabled = true;
     orderTracking.clear();
+    sketchWorkspace.clear();
     if (productDialog.open) productDialog.close();
   }
   e('ownerOnly').hidden = recovery || access?.data !== false;
@@ -722,6 +747,7 @@ e('retiredProducts').addEventListener('toggle', () => {
 
 const tabs = document.querySelectorAll('[data-tab]');
 const orderTracking = setupOrderTracking(s);
+const sketchWorkspace = setupSketchWorkspace();
 function selectTab(id) {
   for (const item of tabs) {
     const selected = item.dataset.tab === id;
@@ -735,6 +761,7 @@ for (const tab of tabs) {
   tab.onclick = () => {
     selectTab(tab.dataset.tab);
     if (tab.dataset.tab === 'orders') orderTracking.load();
+    if (tab.dataset.tab === 'sketch' && !e('owner').hidden) sketchWorkspace.open(userId);
   };
 }
 
