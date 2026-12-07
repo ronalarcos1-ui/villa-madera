@@ -45,7 +45,13 @@ button:disabled{opacity:.55;cursor:default}
 
 .store-header{padding:16px clamp(12px,3vw,36px)}
 .store-header nav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);align-items:center;gap:12px}
-.store-logo{grid-column:1;grid-row:1;justify-self:start}
+.store-logo{position:relative;grid-column:1;grid-row:1;justify-self:start}
+#logoToggle{display:block;background:none;padding:0;border:0;border-radius:10px;opacity:1}
+#logoToggle:has(#logo[hidden]){display:none}
+#logoToggle:disabled{cursor:default}
+#logoToggle:focus-visible{outline:2px solid white;outline-offset:4px}
+#logoAdmin{position:absolute;top:calc(100% + 8px);left:0;z-index:2;padding:12px 18px;background:#fff;color:#385331;border-radius:8px;box-shadow:0 3px 15px #0003;font-weight:650;text-decoration:none}
+#logoAdmin:hover,#logoAdmin:focus-visible{background:#e7eddf}
 #logo{display:block;box-sizing:border-box;width:76px;height:76px;object-fit:contain;background:white;border-radius:10px;padding:4px}
 .store-brand{grid-column:2;grid-row:1;min-width:0;text-align:center}
 #brand{display:block;font:600 clamp(30px,4.4vw,62px)/1.05 Georgia,serif;letter-spacing:-.025em;overflow-wrap:anywhere}
@@ -59,7 +65,12 @@ button:disabled{opacity:.55;cursor:default}
 }
 </style><header class="store-header">
   <nav aria-label="Tienda">
-    <div class="store-logo"><img id="logo" hidden alt=""></div>
+    <div class="store-logo">
+      <button id="logoToggle" type="button" aria-label="Villa Madera" aria-controls="logoAdmin" aria-expanded="false" disabled>
+        <img id="logo" hidden alt="">
+      </button>
+      <a id="logoAdmin" href="admin.html?inicio=diseno" hidden>Administrar</a>
+    </div>
     <div class="store-brand"><strong id="brand">Villa Madera</strong><span class="store-subtitle">Ebanistería</span></div>
     <div class="nav-actions"><button id="openCart" type="button">Carrito (0)</button></div>
   </nav>
@@ -102,7 +113,7 @@ button:disabled{opacity:.55;cursor:default}
   </div>
 </dialog>
 <p id="cartNotice" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
-<script src="storefront-design.js?v=marca"></script><script>const base='https://yasxtbcaqzxakcrtnudh.supabase.co/rest/v1/',key='sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i';
+<script src="storefront-design.js?v=marca"></script><script>const supabaseUrl='https://yasxtbcaqzxakcrtnudh.supabase.co',base=supabaseUrl+'/rest/v1/',key='sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i';
 
 let products = [], settings = {}, catalogReady = false;
 const el = id => document.getElementById(id);
@@ -402,6 +413,57 @@ async function loadSettings() {
   render();
 }
 
+function setupLogoAccess() {
+  const toggle = el('logoToggle');
+  const link = el('logoAdmin');
+  const storageKey = 'sb-' + new URL(supabaseUrl).hostname.split('.')[0] + '-auth-token';
+  let client;
+  let checkVersion = 0;
+
+  function showLink(open) {
+    link.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  }
+
+  async function refreshAccess() {
+    const version = ++checkVersion;
+    toggle.disabled = true;
+    toggle.setAttribute('aria-label', 'Villa Madera');
+    showLink(false);
+    try {
+      if (!localStorage.getItem(storageKey)) return;
+      if (!client) {
+        const {createClient} = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+        client ??= createClient(supabaseUrl, key, {auth: {autoRefreshToken: false, detectSessionInUrl: false}});
+      }
+      const {data, error} = await client.from('vm_admins').select('user_id').limit(1).maybeSingle();
+      if (version !== checkVersion || error || !data) return;
+      toggle.disabled = false;
+      toggle.setAttribute('aria-label', 'Opciones de Villa Madera');
+    } catch {
+      // The catalog remains usable when a session cannot be verified.
+    }
+  }
+
+  toggle.addEventListener('click', () => showLink(link.hidden));
+  document.addEventListener('click', event => {
+    if (!event.target.closest('.store-logo')) showLink(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !link.hidden) {
+      showLink(false);
+      toggle.focus();
+    }
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === storageKey || event.key === null) refreshAccess();
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) refreshAccess();
+  });
+  refreshAccess();
+}
+
 el('search').addEventListener('input', render);
 el('categoryButtons').addEventListener('click', event => {
   const selected = event.target.closest('button');
@@ -415,5 +477,8 @@ el('categoryButtons').addEventListener('click', event => {
 el('retry').addEventListener('click', loadCatalog);
 renderCart();
 loadCatalog();
-if (!embeddedPreview) loadSettings().catch(error => console.warn('No se pudo cargar la configuración de la tienda', error));
+if (!embeddedPreview) {
+  loadSettings().catch(error => console.warn('No se pudo cargar la configuración de la tienda', error));
+  setupLogoAccess();
+}
 </script></html>
