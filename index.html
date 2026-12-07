@@ -9,13 +9,13 @@
 #catalog img{aspect-ratio:4/3;height:auto;border-radius:8px}
 #catalog .quote{margin-top:auto}
 .quote{display:inline-block;background:#52683c;color:white;padding:12px;border-radius:8px}
-</style><header><nav><strong id="brand">VILLA MADERA · EBANISTERÍA</strong><a href="admin.html">Administración</a></nav></header><main><img id="logo" hidden alt="Logo Villa Madera"><h1>Muebles que transforman tus espacios</h1><p>Diseño y fabricación a medida para hogares y negocios.</p><h2>Explora nuestro catálogo</h2><div class="catalog-filters">
+[hidden]{display:none!important}#cover{height:auto;max-height:460px;border-radius:12px}#heroSection,#catalogSection{margin-bottom:32px}</style><header><nav><strong id="brand">VILLA MADERA · EBANISTERÍA</strong><a href="admin.html">Administración</a></nav></header><main><section id="heroSection"><img id="logo" hidden alt="Logo Villa Madera"><img id="cover" hidden alt=""><h1 id="heroTitle">Muebles que transforman tus espacios</h1><p id="heroText">Diseño y fabricación a medida para hogares y negocios.</p></section><section id="catalogSection"><h2 id="catalogTitle">Explora nuestro catálogo</h2><div class="catalog-filters">
 <label>Buscar muebles<input id="search" type="search" placeholder="Nombre, categoría o descripción" disabled></label>
 <label>Categoría<select id="category" disabled><option value="">Todas las categorías</option></select></label>
 </div>
 <p id="status" role="status">Cargando catálogo…</p>
 <button id="retry" type="button" hidden>Reintentar</button>
-<div id="catalog"></div></main><footer><a id="instagram" href="https://www.instagram.com/villamaderarh/">Instagram · Villa Madera</a></footer><script>const base='https://yasxtbcaqzxakcrtnudh.supabase.co/rest/v1/',key='sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i';
+<div id="catalog"></div></section></main><footer><a id="instagram" href="https://www.instagram.com/villamaderarh/">Instagram · Villa Madera</a></footer><script src="storefront-design.js"></script><script>const base='https://yasxtbcaqzxakcrtnudh.supabase.co/rest/v1/',key='sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i';
 
 let products = [], settings = {}, catalogReady = false;
 const el = id => document.getElementById(id);
@@ -99,19 +99,30 @@ async function loadCatalog() {
   }
 }
 
+for (const id of ['logo', 'cover']) {
+  const img = el(id);
+  img.addEventListener('error', () => { img.hidden = true; });
+}
+
+const embeddedPreview = window.parent !== window && new URLSearchParams(location.search).has('preview');
+if (embeddedPreview) {
+  document.querySelector('header a').hidden = true;
+  document.addEventListener('click', event => {
+    if (event.target.closest('a')) event.preventDefault();
+  });
+  window.addEventListener('message', event => {
+    if (event.origin === location.origin && event.source === window.parent && event.data?.type === 'villa-madera-preview') {
+      settings = event.data.settings;
+      storefrontDesign.apply(settings);
+      render();
+    }
+  });
+}
+
 async function loadSettings() {
   const [savedSettings] = await get('settings?select=*&id=eq.1');
   settings = savedSettings || {};
-  if (settings.title) el('brand').textContent = settings.title + ' · EBANISTERÍA';
-  if (/^#[0-9a-f]{6}$/i.test(settings.color || '')) {
-    document.querySelector('header').style.background = settings.color;
-  }
-  if (/^https:\/\//i.test(settings.logo || '')) {
-    const logo = el('logo');
-    logo.addEventListener('error', () => { logo.hidden = true; }, {once: true});
-    logo.src = settings.logo;
-    logo.hidden = false;
-  }
+  storefrontDesign.apply(settings);
   render();
 }
 
@@ -119,5 +130,5 @@ el('search').addEventListener('input', render);
 el('category').addEventListener('change', render);
 el('retry').addEventListener('click', loadCatalog);
 loadCatalog();
-loadSettings().catch(error => console.warn('No se pudo cargar la configuración de la tienda', error));
+if (!embeddedPreview) loadSettings().catch(error => console.warn('No se pudo cargar la configuración de la tienda', error));
 </script></html>
