@@ -64,6 +64,8 @@ button:disabled{opacity:.55;cursor:default}
   .nav-actions{grid-column:1 / -1;grid-row:2}
 }
 #catalog .presentation-label{margin:8px 0 0;color:#49613d;font-size:.85rem;font-weight:650}
+
+:root{--ink:#292820;--accent:#52683c;--paper:#fffdf8}html{scroll-behavior:smooth;scroll-padding-top:120px}body{background:var(--paper);color:var(--ink)}.store-header{background:#52683c;padding:14px 5%;position:relative;z-index:3}.store-header nav{grid-template-columns:auto 1fr auto}.store-brand{text-align:left}#brand{font-size:clamp(27px,3vw,42px)}.store-subtitle{letter-spacing:.16em}.main-links{display:flex;justify-content:center;gap:clamp(14px,3vw,42px);flex-wrap:wrap;border-top:1px solid #ffffff40;margin-top:14px;padding-top:14px}.main-links a{text-decoration:none;font-size:14px;font-weight:600}.main-links a:hover{text-decoration:underline}main{max-width:none;padding:0}main>section:not(#heroSection){max-width:1180px;margin:0 auto;padding:64px 5%;box-sizing:border-box}#heroSection{position:relative;isolation:isolate;min-height:460px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:70px 9%;box-sizing:border-box;background:linear-gradient(115deg,#2b3426,#746044);color:white;margin:0;overflow:hidden}#cover{position:absolute;inset:0;width:100%;height:100%;max-height:none;border-radius:0;object-fit:cover;z-index:-2}#heroSection:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#161a15c9,#161a1533);z-index:-1}#heroTitle{max-width:750px;font-family:Georgia,serif;font-weight:400;font-size:clamp(38px,6vw,78px);line-height:1.06}#heroText{max-width:580px;font-size:19px;line-height:1.6}.eyebrow{text-transform:uppercase;letter-spacing:.2em;font-size:12px;font-weight:700}.hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}.hero-actions a,.service-card a{padding:13px 22px;text-decoration:none;border:1px solid currentColor;border-radius:3px}.hero-actions a:first-child{background:white;color:#35452c;border-color:white}main h2{font:400 clamp(30px,4vw,48px)/1.15 Georgia,serif;margin:12px 0 22px}.intro-grid{display:grid;grid-template-columns:1fr 1fr;gap:45px;align-items:center}.intro-grid p,.service-card p{line-height:1.8}.intro-panel{background:#e9e6db;padding:36px;border-left:4px solid #52683c}.service-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.service-card{padding:30px;background:#f0eee5;border-top:3px solid #52683c}.service-card h3{font:400 28px Georgia,serif}.service-card a{display:inline-block;color:#385331}.service-num{font-size:13px;letter-spacing:.2em;color:#52683c}#catalog article{border:1px solid #e6e1d7;box-shadow:none;border-radius:4px}#catalog img{border-radius:2px}#orderGuide{background:#f0eee5;border-radius:0}#contactSection{text-align:center}footer{padding:36px 5% 80px;display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between}footer a{text-decoration:none}.footer-links{display:flex;gap:18px;flex-wrap:wrap}@media(max-width:720px){.store-header nav{grid-template-columns:54px 1fr}.store-brand{grid-column:2}.nav-actions{grid-column:1/-1;justify-content:flex-end}.intro-grid,.service-grid{grid-template-columns:1fr}#heroSection{min-height:400px;padding:48px 6%}main>section:not(#heroSection){padding:42px 6%}.main-links{gap:12px}.main-links a{font-size:13px}}
 </style><header class="store-header">
   <nav aria-label="Tienda">
     <div class="store-logo">
@@ -74,9 +76,9 @@ button:disabled{opacity:.55;cursor:default}
     </div>
     <div class="store-brand"><strong id="brand">Villa Madera</strong><span class="store-subtitle">Ebanistería</span></div>
     <div class="nav-actions"><button id="openCart" type="button">Carrito (0)</button></div>
-  </nav>
+  </nav><div class="main-links" aria-label="Secciones"><a href="#heroSection">Inicio</a><a href="#empresa">Empresa</a><a href="#catalogSection">Productos</a><a href="#servicios">Servicios</a><a href="#contactSection">Contacto</a></div>
 </header>
-<main><section id="heroSection"><img id="cover" hidden alt=""><h1 id="heroTitle">Muebles que transforman tus espacios</h1><p id="heroText">Diseño y fabricación a medida para hogares y negocios.</p></section><section id="catalogSection"><h2 id="catalogTitle">Explora nuestro catálogo</h2><div class="catalog-filters">
+<main><section id="heroSection"><img id="cover" hidden alt=""><span class="eyebrow">Villa Madera · Ebanistería</span><h1 id="heroTitle">Muebles que transforman tus espacios</h1><p id="heroText">Diseño y fabricación a medida para hogares y negocios.</p><div class="hero-actions"><a href="#catalogSection">Explorar productos</a><a href="#contactSection">Solicitar cotización</a></div></section><section id="empresa"><div class="intro-grid"><div><span class="eyebrow">Nuestra esencia</span><h2>Empresa</h2><p>En Villa Madera damos forma a tus ideas con muebles pensados para cada espacio. Explora nuestras propuestas y consulta las opciones de diseño, materiales y acabados para tu proyecto.</p><a href="#servicios">Conoce nuestros servicios</a></div><div class="intro-panel"><span class="eyebrow">Madera y diseño</span><h2>Espacios a tu medida</h2><p>Cuéntanos qué necesitas y revisaremos contigo las dimensiones, el estilo y las alternativas de fabricación.</p></div></div></section><section id="catalogSection"><h2 id="catalogTitle">Explora nuestro catálogo</h2><div class="catalog-filters">
 <label>Buscar muebles<input id="search" type="search" placeholder="Nombre, categoría o descripción" disabled></label>
 </div>
 <section class="catalog-categories" id="categorySection" aria-labelledby="categoryHeading" hidden>
@@ -86,7 +88,7 @@ button:disabled{opacity:.55;cursor:default}
 <p id="status" role="status">Cargando catálogo…</p>
 <button id="retry" type="button" hidden>Reintentar</button>
 <div id="catalog"></div></section>
-<section id="orderGuide" aria-labelledby="orderGuideHeading">
+<section id="servicios"><span class="eyebrow">Soluciones para tu hogar</span><h2>Servicios</h2><div class="service-grid"><div class="service-card"><span class="service-num">01</span><h3>Diseño</h3><p>Consulta propuestas de mobiliario adaptadas a tus espacios y necesidades.</p><a href="#contactSection">Consultar</a></div><div class="service-card"><span class="service-num">02</span><h3>Fabricación</h3><p>Solicita una cotización de muebles a medida y consulta materiales y acabados.</p><a href="#contactSection">Cotizar</a></div><div class="service-card"><span class="service-num">03</span><h3>Proyectos personalizados</h3><p>Comparte tus ideas, referencias y medidas para evaluar tu proyecto.</p><a href="#contactSection">Contactar</a></div></div></section><section id="orderGuide" aria-labelledby="orderGuideHeading">
   <h2 id="orderGuideHeading">Cómo hacer un pedido</h2>
   <p id="orderInstructions">Agrega los muebles al carrito y envíanos la lista para cotizar. Si buscas un mueble a medida, incluye las dimensiones y el acabado que tienes en mente.</p>
   <ol class="order-steps" role="list">
@@ -98,7 +100,7 @@ button:disabled{opacity:.55;cursor:default}
   <div><h3>Entregas</h3><p id="deliveryInfo">Indícanos tu municipio o barrio para confirmar cobertura, costo de entrega y plazo.</p></div>
   <a id="orderContact" class="quote" href="https://www.instagram.com/villamaderarh/">Consultar por Instagram</a>
 </section>
-</main><footer><a id="instagram" href="https://www.instagram.com/villamaderarh/">Instagram · Villa Madera</a></footer>
+<section id="contactSection"><span class="eyebrow">Hablemos de tu proyecto</span><h2>Contacto</h2><p>Solicita información o una cotización personalizada.</p><a id="mainContact" class="quote" href="https://www.instagram.com/villamaderarh/">Contactar por Instagram</a></section></main><footer><strong>Villa Madera · Ebanistería</strong><div class="footer-links"><a href="#empresa">Empresa</a><a href="#catalogSection">Productos</a><a href="#servicios">Servicios</a><a href="#contactSection">Contacto</a></div><a id="instagram" href="https://www.instagram.com/villamaderarh/">Instagram · Villa Madera</a></footer>
 <a id="contact" class="quote" hidden>WhatsApp</a>
 <dialog id="cartDialog" aria-labelledby="cartTitle">
   <div class="cart-heading">
@@ -310,6 +312,8 @@ function renderCart() {
   contact.href = contactLink || el('instagram').href;
   contact.textContent = contactLink ? 'WhatsApp' : 'Contactar por Instagram';
   contact.hidden = false;
+  el('mainContact').href = contact.href;
+  el('mainContact').textContent = contact.textContent;
   el('orderContact').href = contact.href;
   el('orderContact').textContent = contactLink ? 'Consultar por WhatsApp' : 'Consultar por Instagram';
 }
