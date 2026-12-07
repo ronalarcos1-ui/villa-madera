@@ -1,5 +1,5 @@
 import {maxPlanSize, planTypes, planExtension, makePlanPackage} from './plan-package.js';
-import {setupKitchenModel} from './kitchen-model.js?v=piezas';
+import {setupKitchenModel} from './kitchen-model.js?v=vistas';
 
 const storeName = 'drafts';
 

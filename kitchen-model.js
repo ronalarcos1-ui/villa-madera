@@ -1,5 +1,12 @@
 import {finishTexture} from './finish-textures.js';
 
+const views = {
+  perspective: {angle: 325, pitch: 27},
+  front: {angle: 0, pitch: 0},
+  side: {angle: 270, pitch: 0},
+  top: {angle: 0, pitch: 90}
+};
+
 const dimensions = {
   length: [300, 120, 700],
   returnLength: [230, 120, 700],
@@ -47,6 +54,8 @@ export function setupKitchenModel(container) {
 
   const inspect = section.querySelector('[data-inspect-part]');
   const resetView = section.querySelector('[data-reset-view]');
+  const viewButtons = section.querySelectorAll('[data-view]');
+  const maxPitch = Number(controls.pitch?.max || 75);
   const detail = section.querySelector('[data-finish-detail]');
   const sample = detail?.querySelector('canvas');
   const detailText = detail?.querySelector('p');
@@ -104,7 +113,7 @@ export function setupKitchenModel(container) {
       panY += dy;
     } else {
       controls.angle.value = (Number(controls.angle.value)+dx*0.55+3600)%360;
-      pitch = Math.max(-10, Math.min(75, pitch+dy*0.35));
+      pitch = Math.max(-10, Math.min(maxPitch, pitch+dy*0.35));
       if (controls.pitch) controls.pitch.value = pitch;
     }
     draw();
@@ -147,12 +156,17 @@ export function setupKitchenModel(container) {
   });
 
   inspect?.addEventListener('change', () => selectPart(inspect.value));
-  resetView?.addEventListener('click', () => {
-    controls.angle.value = 325;
-    pitch = 27;
+  function setView(view) {
+    controls.angle.value = view.angle;
+    pitch = Math.min(maxPitch, view.pitch);
     if (controls.pitch) controls.pitch.value = pitch;
     selectPart('');
-  });
+  }
+
+  for (const button of viewButtons) {
+    button.addEventListener('click', () => setView(views[button.dataset.view]));
+  }
+  resetView?.addEventListener('click', () => setView(views.perspective));
 
   function read() {
     if (section.hidden) return null;
@@ -206,7 +220,12 @@ export function setupKitchenModel(container) {
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    const yaw = Number(controls.angle.value) * Math.PI / 180;
+    const angle = Number(controls.angle.value) % 360;
+    for (const button of viewButtons) {
+      const view = views[button.dataset.view];
+      button.setAttribute('aria-pressed', String(angle === view.angle && pitch === view.pitch));
+    }
+    const yaw = angle * Math.PI / 180;
     const elevation = pitch*Math.PI/180;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
     const tilt = Math.sin(elevation), lift = Math.cos(elevation);
@@ -238,7 +257,7 @@ export function setupKitchenModel(container) {
       pieces.set(part, {corners:[...(pieces.get(part)?.corners ?? []), ...corners], color, material});
       for (const {points, normal} of sides) {
         const facing = rotate(normal);
-        if (project(facing)[2] <= 0) continue;
+        if (project(facing)[2] <= 1e-8) continue;
         const face = points.map(i => corners[i]);
         const [nx, ny, nz] = facing;
         faces.push({
@@ -352,7 +371,7 @@ export function setupKitchenModel(container) {
     background.addColorStop(1, '#e7ded0');
     context.fillStyle = background;
     context.fillRect(0,0,width,height);
-    if (!target) {
+    if (!target && pitch < 80) {
       context.save();
       context.translate(width/2,height*0.86);
       context.scale(width*0.32,height*0.095);

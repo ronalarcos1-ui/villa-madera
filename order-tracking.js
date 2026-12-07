@@ -1,5 +1,5 @@
 import {setupPlanFiles} from './plan-files.js?v=descargar';
-import {setupKitchenModel} from './kitchen-model.js?v=piezas';
+import {setupKitchenModel} from './kitchen-model.js?v=vistas';
 
 const orderStatuses = {
   quote: 'Cotización',
