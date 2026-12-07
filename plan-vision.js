@@ -44,28 +44,37 @@ export async function applyPlanVision(client, file, model, active, report, local
   if (!active()) return;
   if(localOnly){report('Analizando archivo localmente…');try{if(!await localPlan(file,model,active,report)&&active())report('Análisis local finalizado sin contornos confirmados. Si es un dibujo en perspectiva, usa análisis IA.');}catch(e){if(active())report('Error de análisis local: '+String(e?.message||e).slice(0,180));}return;}
   report('IA espacial: identificando paredes, perspectiva y mobiliario. Puede tardar hasta 95 segundos…');
+  let failure='';
   try {
+    const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+    const session=await client.auth.getSession();
+    const uid=session.data?.session?.user?.id;
+    const key=uid?'vm-analysis-v1:'+uid+':'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''):'';
+    let cached=null;try{if(key)cached=JSON.parse(sessionStorage.getItem(key)||'null');}catch{}
     const body = new FormData();
     body.set('file', file);
-    const {data, error} = await Promise.race([client.functions.invoke('interpret-plan', {body}),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Tiempo de espera de IA agotado')),95000))]);
+    let timer;const {data,error}=cached?{data:cached,error:null}:await Promise.race([client.functions.invoke('interpret-plan',{body}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Tiempo de espera de IA agotado')),95000);})]).finally(()=>clearTimeout(timer));
     if (!active()) return;
     if (error) {
       const result = await error.context?.json?.().catch(() => null);
-      if (active()) report(messages[result?.code] || 'El análisis no está disponible en este momento. El plano queda como referencia.');
-      if(active()) {try {if(!await localPlan(file,model,active,report)&&active())report((messages[result?.code]||'IA no disponible')+' El análisis local tampoco encontró contornos. Puedes reintentar con IA.');}catch{if(active())report('No se pudieron detectar contornos locales. Usa el trazado manual.');}}
+      failure=(messages[result?.code]||'Error del servidor')+' (HTTP '+(error.context?.status||'desconocido')+').'; if(active())report(failure+' Se conserva el modelo existente.');
+      if(active()) {try {if(!await localPlan(file,model,active,report)&&active())report(failure+' El análisis local no encontró contornos confirmados. Se conserva el modelo existente.');}catch{if(active())report('No se pudieron detectar contornos locales. Usa el trazado manual.');}}
       return;
     }
-    const review=spatialReview(Array.isArray(data?.modules)?data.modules:[]);
+    if(!Array.isArray(data?.modules)||!data.modules.length||data.modules.some(m=>!m||!['x','y','z','width','depth','height'].every(k=>Number.isFinite(m[k]))||['width','depth','height'].some(k=>m[k]<=0)))throw new Error('La IA devolvió geometría incompleta o inválida');
+    const review=spatialReview(data.modules);
     if (!model.applyLayout(review.modules, data?.estimated || review.fixes.length>0)) {
       report(messages.unsupported);
       await localPlan(file,model,active,report);
       return;
     }
+    try{if(key&&!cached)sessionStorage.setItem(key,JSON.stringify(data));}catch{}
     if(review.notes.length||review.fixes.length){const d=document.createElement('dialog');d.style.cssText='max-width:min(90vw,600px);max-height:75vh;overflow:auto';const h=document.createElement('h3');h.textContent='Validación espacial de la propuesta';d.append(h);for(const line of [...review.fixes,...review.notes,'Revisa esquinas y elementos faltantes comparando con el original.']){const p=document.createElement('p');p.textContent=line;d.append(p);}const undo=document.createElement('button');undo.textContent='Restaurar coordenadas de IA';undo.onclick=()=>{if(active())model.applyLayout(data.modules,data.estimated);d.close();};const ok=document.createElement('button');ok.textContent='Conservar propuesta';ok.onclick=()=>d.close();d.append(undo,ok);d.onclose=()=>d.remove();document.body.append(d);d.showModal();}
     const received=data.modules.length, accepted=model.read()?.layoutModules?.length;
     const counts=Object.entries(data.modules.reduce((a,m)=>(a[m.type]=(a[m.type]||0)+1,a),{})).map(([k,v])=>k+': '+v).join(', ');
-    report('IA: '+received+' módulos recibidos; '+(Number.isInteger(accepted)?accepted+' aceptados. ':'')+counts+'. '+(data.estimated?'Medidas estimadas. ':'')+'Compara con el plano original antes de guardar.');
-  } catch {
-    if (active()) {report('Intentando reconocimiento local…');try{if(!await localPlan(file,model,active,report)&&active())report('No se identificaron muebles con suficiente claridad. Usa el trazado manual.');}catch{if(active())report('No se pudo analizar el plano localmente. Usa el trazado manual.');}}
+    report((cached?'Análisis recuperado de esta sesión: ':'IA: ')+received+' módulos recibidos; '+(Number.isInteger(accepted)?accepted+' aceptados. ':'')+counts+'. '+(data.estimated?'Medidas estimadas. ':'')+'Compara con el plano original antes de guardar.');
+  } catch(e) {
+    failure=String(e?.message||e).slice(0,180);
+    if (active()) {report(failure+'. Intentando reconocimiento local…');try{if(!await localPlan(file,model,active,report)&&active())report(failure+'. Sin contornos confirmados. Se conserva el modelo existente.');}catch{if(active())report('No se pudo analizar el plano localmente. Usa el trazado manual.');}}
   }
 }
