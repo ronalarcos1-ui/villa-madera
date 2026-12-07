@@ -1,5 +1,7 @@
 const messages = {
-  not_configured: 'El análisis automático está pendiente de conectar con OpenAI. El plano queda como referencia.',
+  not_configured: 'El análisis automático está pendiente de conectar con Gemini. El plano queda como referencia.',
+  quota: 'Gemini alcanzó su cuota de solicitudes. Intenta más tarde.',
+  provider: 'Gemini no pudo procesar el plano. Revisa la disponibilidad de la clave y del modelo.',
   unsupported: 'No se pudo identificar una distribución de cocina en este plano. Puedes usar el archivo como referencia.',
   file: 'El análisis admite PDF, JPG, PNG y WebP de hasta 20 MB.',
   session: 'Vuelve a iniciar sesión para analizar el plano.',
