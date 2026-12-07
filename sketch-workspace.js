@@ -1,6 +1,6 @@
-import {applyPlanVision} from './plan-vision.js?v=local20';
+import {applyPlanVision} from './plan-vision.js?v=local21';
 import {maxPlanSize, planTypes, planExtension, makePlanPackage} from './plan-package.js';
-import {setupKitchenModel} from './kitchen-model.js?v=local20';
+import {setupKitchenModel} from './kitchen-model.js?v=local21';
 
 const storeName = 'drafts';
 
@@ -157,16 +157,15 @@ export function setupSketchWorkspace(client) {
     }
     plan = {name: file.name, blob: file.slice(0, file.size, planTypes[format])};
     showPlan();
-    model.startEmpty();
+    // Preserve the previous model until a new proposal succeeds.
     const imported = plan;
     const active = () => !!account && plan === imported;
     save.disabled = true;
     download.disabled = true;
-    retry.disabled=true;
-    await applyPlanVision(client, new File([imported.blob], imported.name, {type: imported.blob.type}), model, active, message => {
-      status.textContent = message + (model.read()?.emptyLayout ? ' Agrega muebles manualmente usando las medidas del plano.' : '');
-    });
-    retry.disabled=false;
+    retry.disabled=true; aiRetry.disabled=true; importButton.disabled=true;
+    try { await applyPlanVision(client, new File([imported.blob], imported.name, {type: imported.blob.type}), model, active, message => {
+      if(active())status.textContent = message;
+    }); } finally { retry.disabled=false; aiRetry.disabled=false; importButton.disabled=!account; }
     if (active()) {
       save.disabled = false;
       download.disabled = false;
