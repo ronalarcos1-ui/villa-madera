@@ -33,6 +33,16 @@ const moduleLimits = {
   x:[0,1600], z:[0,1600], y:[0,400], width:[4,1200], depth:[4,1200], height:[1,400]
 };
 
+function proposeAdjustment(input){
+ const modules=input.map(m=>({...m})),changes=[],warnings=[];
+ const base=new Set(['base','drawers','island','oven']);
+ const area=(a,b)=>Math.max(0,Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.z+a.depth,b.z+b.depth)-Math.max(a.z,b.z));
+ modules.forEach((m,i)=>{if(base.has(m.type)&&m.y>0&&m.y<=35){changes.push('Mueble '+(i+1)+': bajar de '+m.y+' cm al suelo');m.y=0;}});
+ modules.forEach((m,i)=>{if(!['sink','cooktop'].includes(m.type))return;const candidates=modules.filter(b=>['base','drawers','island'].includes(b.type)&&b.width>=m.width&&b.depth>=m.depth).map(b=>({b,d:Math.hypot(m.x+m.width/2-b.x-b.width/2,m.z+m.depth/2-b.z-b.depth/2)})).sort((a,b)=>a.d-b.d);const best=candidates[0];if(!best||best.d>40||(candidates[1]&&candidates[1].d-best.d<8&&area(m,best.b)<m.width*m.depth*.8)){warnings.push('Elemento '+(i+1)+': no hay apoyo inequívoco cercano.');return;}const b=best.b,x=Math.max(b.x,Math.min(m.x,b.x+b.width-m.width)),z=Math.max(b.z,Math.min(m.z,b.z+b.depth-m.depth)),y=b.y+b.height;if(Math.abs(x-m.x)+Math.abs(z-m.z)+Math.abs(y-m.y)>.5){Object.assign(m,{x,y,z});changes.push('Elemento '+(i+1)+': ajustado al gabinete de apoyo.');}});
+ for(let i=0;i<modules.length;i++)for(let j=i+1;j<modules.length;j++){const a=modules[i],b=modules[j];if(base.has(a.type)&&base.has(b.type)&&area(a,b)>25&&Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y)>2)warnings.push('Colisión entre muebles '+(i+1)+' y '+(j+1)+'. Revisar manualmente.');}
+ return {modules,changes,warnings};
+}
+
 function normalizeModules(value) {
   if (!Array.isArray(value)) return [];
   return value.slice(0,64).filter(item => item && Object.hasOwn(moduleTypes, item.type) &&
@@ -396,6 +406,11 @@ export function setupKitchenModel(container) {
   const auditButton=document.createElement('button');auditButton.type='button';auditButton.textContent='Revisar calidad del modelo';section.append(auditButton);
   auditButton.onclick=()=>{const issues=[], structural=new Set(['base','upper','drawers','shelves','glasscabinet','oven','microwave','appliance','island']);for(let i=0;i<layoutModules.length;i++){const a=layoutModules[i];if(a.width<10||a.depth<10||a.height<10){if(structural.has(a.type))issues.push('Módulo '+(i+1)+': dimensión inusualmente pequeña.');}for(let j=i+1;j<layoutModules.length;j++){const b=layoutModules[j];if(!structural.has(a.type)||!structural.has(b.type))continue;const overlap=(p,l)=>Math.min(a[p]+a[l],b[p]+b[l])-Math.max(a[p],b[p]);if(overlap('x','width')>2&&overlap('y','height')>2&&overlap('z','depth')>2)issues.push('Posible colisión entre '+(i+1)+' y '+(j+1)+'.');}}
   const d=document.createElement('dialog');d.style.cssText='max-width:90vw;max-height:75vh;overflow:auto';const h=document.createElement('h3');h.textContent='Control geométrico';d.append(h);for(const line of ['Módulos: '+layoutModules.length,estimated?'Medidas estimadas: confirmar cotas originales.':'Verifica las cotas originales.',...(issues.length?issues:['Sin colisiones volumétricas detectadas entre muebles.']),'Esta revisión no comprueba elementos ausentes del dibujo.']){const p=document.createElement('p');p.textContent=line;d.append(p);}const b=document.createElement('button');b.textContent='Cerrar';b.onclick=()=>d.close();d.append(b);d.onclose=()=>d.remove();document.body.append(d);d.showModal();};
+  let adjustmentUndo=null;
+  const adjust=document.createElement('button');adjust.type='button';adjust.textContent='Ajustar diseño automáticamente';auditButton.before(adjust);
+  const undoAdjust=document.createElement('button');undoAdjust.type='button';undoAdjust.textContent='Deshacer ajuste';undoAdjust.disabled=true;adjust.after(undoAdjust);
+  undoAdjust.onclick=()=>{if(adjustmentUndo){reset(adjustmentUndo);adjustmentUndo=null;undoAdjust.disabled=true;}};
+  adjust.onclick=()=>{if(!layoutModules.length){alert('Primero genera o importa un modelo.');return;}const proposal=proposeAdjustment(layoutModules);const d=document.createElement('dialog');d.style.cssText='max-width:min(90vw,600px);max-height:75vh;overflow:auto';const h=document.createElement('h3');h.textContent='Ajustar diseño';d.append(h);for(const line of [...(proposal.changes.length?proposal.changes:['No se encontraron ajustes seguros.']),...proposal.warnings,'Se conservan los muebles, dimensiones y materiales. Las esquinas y los elementos ausentes requieren revisión.']){const p=document.createElement('p');p.textContent=line;d.append(p);}const ok=document.createElement('button');ok.type='button';ok.textContent='Aplicar ajustes';ok.disabled=!proposal.changes.length;ok.onclick=()=>{const before=read();if(before){adjustmentUndo=JSON.parse(JSON.stringify(before));reset({...before,layoutModules:proposal.modules,layoutEstimated:true});undoAdjust.disabled=false;}d.close();};const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>d.close();d.append(ok,cancel);d.onclose=()=>d.remove();document.body.append(d);d.showModal();};
   function applyLayout(modules, inferred) {
     const normalized = normalizeModules(modules);
     if (!normalized.length) return false;
