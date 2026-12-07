@@ -307,7 +307,7 @@ input[type="color"]{height:42px;padding:4px}
         </details>
       </section>
 </template>
-<script src="storefront-design.js?v=orders"></script><script type="module">import{setupSketchWorkspace}from'./sketch-workspace.js?v=local1';import{setupOrderTracking}from'./order-tracking.js?v=studio3d6';import{setupKitchenModel}from'./kitchen-model.js?v=studio3d6';import{setupPlanFiles}from'./plan-files.js?v=interpretar';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const authParams = new URLSearchParams(location.hash.slice(1));
+<script src="storefront-design.js?v=orders"></script><script type="module">import{setupSketchWorkspace}from'./sketch-workspace.js?v=local2';import{setupOrderTracking}from'./order-tracking.js?v=studio3d6';import{setupKitchenModel}from'./kitchen-model.js?v=studio3d6';import{setupPlanFiles}from'./plan-files.js?v=interpretar';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const authParams = new URLSearchParams(location.hash.slice(1));
 const expiredRecoveryLink = authParams.get('error_code') === 'otp_expired';
 const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
 let refreshVersion = 0;
