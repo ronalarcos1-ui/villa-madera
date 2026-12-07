@@ -1,4 +1,4 @@
-import {setupPlanFiles} from './plan-files.js';
+import {setupPlanFiles} from './plan-files.js?v=descargar';
 import {setupKitchenModel} from './kitchen-model.js?v=piezas';
 
 const orderStatuses = {
@@ -120,6 +120,10 @@ export function setupOrderTracking(client) {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (saving || element('owner').hidden) return;
+    if (planFiles.isImporting()) {
+      message.textContent = 'Espera a que termine la importación del plano.';
+      return;
+    }
     const values = new FormData(form);
     const total = values.get('total') === '' ? null : Number(values.get('total'));
     const paid = Number(values.get('paid'));

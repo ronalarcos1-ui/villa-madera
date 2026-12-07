@@ -1,10 +1,6 @@
+import {maxPlanSize, planTypes, planExtension, makePlanPackage} from './plan-package.js';
 import {setupKitchenModel} from './kitchen-model.js?v=piezas';
 
-const planTypes = {
-  pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg',
-  png: 'image/png', webp: 'image/webp'
-};
-const maxPlanSize = 20 * 1024 * 1024;
 const storeName = 'drafts';
 
 function openDraftDatabase() {
@@ -37,6 +33,7 @@ export function setupSketchWorkspace() {
   const input = element('sketchPlan');
   const importButton = element('sketchImport');
   const save = element('sketchSave');
+  const download = element('sketchDownload');
   const image = element('sketchImage');
   const link = element('sketchReference');
   const reference = element('sketchFile');
@@ -72,6 +69,7 @@ export function setupSketchWorkspace() {
     status.textContent = '';
     importButton.disabled = true;
     save.disabled = true;
+    download.disabled = true;
     model.reset();
     showPlan();
   }
@@ -99,6 +97,7 @@ export function setupSketchWorkspace() {
         loading = false;
         importButton.disabled = false;
         save.disabled = false;
+        download.disabled = false;
       }
     }
   }
@@ -108,7 +107,7 @@ export function setupSketchWorkspace() {
     const file = input.files[0];
     input.value = '';
     if (!account || !file) return;
-    const format = file.name.split('.').at(-1).toLowerCase();
+    const format = planExtension(file.name);
     if (!Object.hasOwn(planTypes, format) || !file.size || file.size > maxPlanSize) {
       status.textContent = 'Elige un PDF, JPG, PNG o WebP de hasta 20 MB.';
       return;
@@ -119,6 +118,21 @@ export function setupSketchWorkspace() {
     status.textContent = 'Plano abierto como referencia. Ajusta el modelo y guarda tu borrador.';
   });
   image.addEventListener('error', () => { image.hidden = true; });
+
+  download.addEventListener('click', () => {
+    if (!account || loading) return;
+    const snapshot = model.read();
+    if (!snapshot) return;
+    const file = makePlanPackage(snapshot, plan);
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    const name = title.value.trim().replace(/[^\p{L}\p{N} _-]+/gu, '').slice(0, 90) || 'boceto-villa-madera';
+    link.href = url;
+    link.download = name + '.vmplano';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = 'Plano descargado. Elige este archivo en Importar plano de una ficha.';
+  });
 
   save.addEventListener('click', async () => {
     if (!account || loading) return;

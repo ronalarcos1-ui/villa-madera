@@ -129,6 +129,7 @@ input[type="color"]{height:42px;padding:4px}
   <div class="sketch-actions">
     <button id="sketchImport" type="button" disabled>Importar plano</button>
     <button id="sketchSave" type="button" disabled>Guardar borrador</button>
+    <button id="sketchDownload" type="button" disabled>Descargar plano</button>
   </div>
   <input id="sketchPlan" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" hidden>
   <p class="sketch-hint">PDF, JPG, PNG o WebP de hasta 20 MB.</p>
@@ -165,9 +166,9 @@ input[type="color"]{height:42px;padding:4px}
       <label>Descripción del producto<textarea id="productDescription" rows="4"></textarea></label>
       <div class="order-plans">
         <label for="productPlans">Planos del trabajo (opcional)</label>
-        <p id="productPlansHelp">Adjunta uno o varios PDF, JPG, PNG o WebP de hasta 20 MB cada uno.</p>
+        <p id="productPlansHelp">Adjunta PDF, JPG, PNG o WebP de hasta 20 MB, o un archivo .vmplano descargado de Bocetos 3D.</p>
         <button id="productPlansImport" type="button">Importar plano</button>
-        <input id="productPlans" type="file" hidden multiple accept=".pdf,.jpg,.jpeg,.png,.webp" aria-describedby="productPlansHelp">
+        <input id="productPlans" type="file" hidden multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.vmplano" aria-describedby="productPlansHelp">
         <p id="productPlansStatus" role="status"></p>
         <ul id="productPendingPlans" aria-label="Planos por subir" hidden></ul>
         <ul id="productSavedPlans" aria-label="Planos guardados" hidden></ul>
@@ -214,9 +215,9 @@ input[type="color"]{height:42px;padding:4px}
       <label>Muebles y detalles<textarea name="details" required rows="4" maxlength="3000"></textarea></label>
       <div class="order-plans">
         <label for="orderPlans">Planos del trabajo (opcional)</label>
-        <p id="orderPlansHelp">Adjunta uno o varios PDF, JPG, PNG o WebP de hasta 20 MB cada uno.</p>
+        <p id="orderPlansHelp">Adjunta PDF, JPG, PNG o WebP de hasta 20 MB, o un archivo .vmplano descargado de Bocetos 3D.</p>
         <button id="orderPlansImport" type="button">Importar planos o fotos</button>
-        <input id="orderPlans" type="file" hidden multiple accept=".pdf,.jpg,.jpeg,.png,.webp" aria-describedby="orderPlansHelp">
+        <input id="orderPlans" type="file" hidden multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.vmplano" aria-describedby="orderPlansHelp">
         <p id="orderPlansStatus" role="status"></p>
         <ul id="orderPendingPlans" aria-label="Planos por subir" hidden></ul>
         <ul id="orderSavedPlans" aria-label="Planos guardados" hidden></ul>
@@ -268,7 +269,7 @@ input[type="color"]{height:42px;padding:4px}
         </div>
       </section>
 </template>
-<script src="storefront-design.js?v=orders"></script><script type="module">import{setupSketchWorkspace}from'./sketch-workspace.js';import{setupOrderTracking}from'./order-tracking.js?v=piezas';import{setupKitchenModel}from'./kitchen-model.js?v=piezas';import{setupPlanFiles}from'./plan-files.js';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
+<script src="storefront-design.js?v=orders"></script><script type="module">import{setupSketchWorkspace}from'./sketch-workspace.js?v=descargar';import{setupOrderTracking}from'./order-tracking.js?v=descargar';import{setupKitchenModel}from'./kitchen-model.js?v=piezas';import{setupPlanFiles}from'./plan-files.js?v=descargar';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
 let refreshVersion = 0;
 let userId = null;
 
@@ -583,6 +584,10 @@ window.addEventListener('message', event => {
 e('productForm').onsubmit = async event => {
   event.preventDefault();
   if (!productId || savingProduct || e('owner').hidden) return;
+  if (productPlans.isImporting()) {
+    productStatus.textContent = 'Espera a que termine la importación del plano.';
+    return;
+  }
   const file = productPhoto.file;
   const renderFile = renderImage.file;
   const renderLink = e('renderImage').value.trim();

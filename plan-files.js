@@ -1,8 +1,4 @@
-const maxPlanSize = 20 * 1024 * 1024;
-const planTypes = {
-  pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg',
-  png: 'image/png', webp: 'image/webp'
-};
+import {maxPlanSize, planTypes, planExtension, readPlanPackage} from './plan-package.js';
 
 export function setupPlanFiles(client, bucket, prefix, kitchenModel, isOpen) {
   const find = suffix => document.getElementById(prefix + suffix);
@@ -14,10 +10,15 @@ export function setupPlanFiles(client, bucket, prefix, kitchenModel, isOpen) {
   const savedList = find('SavedPlans');
   let pendingPlans = [];
   let planRequestId = 0;
+  let importVersion = 0;
+  let importing = false;
   importButton.addEventListener('click', () => planInput.click());
 
   function resetPlans() {
     planRequestId++;
+    importVersion++;
+    importing = false;
+    importButton.disabled = false;
     pendingPlans = [];
     kitchenModel.reset();
     pendingList.replaceChildren();
@@ -47,25 +48,53 @@ export function setupPlanFiles(client, bucket, prefix, kitchenModel, isOpen) {
     pendingList.hidden = !pendingPlans.length;
   }
 
-  planInput.addEventListener('change', () => {
+  function queueFile(file) {
+    const extension = planExtension(file.name);
+    if (!Object.hasOwn(planTypes, extension) || !file.size || file.size > maxPlanSize) return false;
+    const stem = file.name.slice(0, -extension.length - 1)
+      .normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9_-]+/gi, '-').slice(0, 100);
+    const objectName = crypto.randomUUID() + '-' + (stem || 'plano') + '.' + extension;
+    pendingPlans.push({file, objectName, contentType: planTypes[extension]});
+    return true;
+  }
+
+  planInput.addEventListener('change', async () => {
+    const files = [...planInput.files];
+    planInput.value = '';
+    const version = ++importVersion;
     const errors = [];
-    for (const file of planInput.files) {
-      const extension = file.name.split('.').at(-1).toLowerCase();
-      if (!Object.hasOwn(planTypes, extension) || !file.size || file.size > maxPlanSize) {
+    let modelRestored = false;
+    importing = true;
+    importButton.disabled = true;
+    for (const file of files) {
+      if (planExtension(file.name) !== 'vmplano') {
+        if (!queueFile(file)) errors.push(file.name);
+        continue;
+      }
+      if (modelRestored) {
         errors.push(file.name);
         continue;
       }
-      const stem = file.name.slice(0, -extension.length - 1)
-        .normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9_-]+/gi, '-').slice(0, 100);
-      const objectName = crypto.randomUUID() + '-' + (stem || 'plano') + '.' + extension;
-      pendingPlans.push({file, objectName, contentType: planTypes[extension]});
+      try {
+        const {model, reference} = await readPlanPackage(file);
+        if (version !== importVersion) return;
+        kitchenModel.reset(model);
+        if (reference) queueFile(reference);
+        modelRestored = true;
+      } catch {
+        if (version !== importVersion) return;
+        errors.push(file.name);
+      }
     }
-    planInput.value = '';
+
+    importing = false;
+    importButton.disabled = false;
     renderPendingPlans();
     if (pendingPlans.length) kitchenModel.activate();
-    planStatus.textContent = errors.length
-      ? 'Archivos omitidos por formato o tamaño: ' + errors.join(', ')
-      : '';
+    planStatus.textContent = [
+      modelRestored ? 'Boceto importado. Guarda para conservar los ajustes.' : '',
+      errors.length ? 'No se pudieron importar: ' + errors.join(', ') : ''
+    ].filter(Boolean).join(' ');
   });
 
   async function downloadPlan(id, objectName, button) {
@@ -139,6 +168,7 @@ export function setupPlanFiles(client, bucket, prefix, kitchenModel, isOpen) {
     reset: resetPlans,
     load: loadPlans,
     upload: uploadPendingPlans,
-    hasPending: () => pendingPlans.length > 0
+    hasPending: () => pendingPlans.length > 0,
+    isImporting: () => importing
   };
 }
