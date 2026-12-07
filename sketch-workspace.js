@@ -1,4 +1,4 @@
-import {applyPlanVision} from './plan-vision.js?v=local1';
+import {applyPlanVision} from './plan-vision.js?v=local2';
 import {maxPlanSize, planTypes, planExtension, makePlanPackage} from './plan-package.js';
 import {setupKitchenModel} from './kitchen-model.js?v=studio3d6';
 
