@@ -111,6 +111,7 @@ export function setupKitchenModel(container) {
         orbit.addEventListener('change',render);
         new ResizeObserver(render).observe(realHost);
         engine={T,renderer,scene,camera,orbit,group,render,initialized:false};
+        let pickStart=null;renderer.domElement.addEventListener('pointerdown',e=>{pickStart=[e.clientX,e.clientY];});renderer.domElement.addEventListener('pointerup',e=>{if(!pickStart||Math.hypot(e.clientX-pickStart[0],e.clientY-pickStart[1])>5)return;const rect=renderer.domElement.getBoundingClientRect();const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2),camera);const hit=ray.intersectObjects(group.children,false).find(h=>h.object.userData.part);if(hit)selectPart(hit.object.userData.part);});
       }
       realActive=true; realHost.hidden=false; realButton.textContent='Volver al visor clásico'; draw(); canvas.hidden=true; engine.render();
     } catch(error) {
@@ -150,7 +151,7 @@ export function setupKitchenModel(container) {
       const mesh=new T.Mesh(new T.BoxGeometry(b.w,b.h,b.d),material);
       mesh.position.set(b.x+b.w/2,b.y+b.h/2,b.z+b.d/2);
       if(b.hinge){const dx=mesh.position.x-b.hinge.x,dz=mesh.position.z-b.hinge.z,a=b.hinge.angle;mesh.position.x=b.hinge.x+dx*Math.cos(a)-dz*Math.sin(a);mesh.position.z=b.hinge.z+dx*Math.sin(a)+dz*Math.cos(a);mesh.rotation.y=-a;}
-      mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+      mesh.userData.part=b.part;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
     }
     const bounds=new T.Box3().setFromObject(group), center=bounds.getCenter(new T.Vector3()), size=bounds.getSize(new T.Vector3());
     const span=Math.max(size.x,size.y,size.z,50);
@@ -183,6 +184,14 @@ export function setupKitchenModel(container) {
   const moduleEditor = section.querySelector('[data-module-editor]');
   const moduleControls = [...(moduleEditor?.querySelectorAll('[data-module-size]') ?? [])];
   let selectedModule = -1;
+  const moveButton=document.createElement('button');moveButton.type='button';moveButton.textContent='Mover pieza seleccionada';moveButton.disabled=true;canvas.after(moveButton);
+  moveButton.onclick=()=>{const index=selectedModule,m=layoutModules[index];if(!m)return;const before={...m};const d=document.createElement('dialog');d.style.cssText='width:min(90vw,480px);max-height:80vh;overflow:auto';const h=document.createElement('h3');h.textContent='Mover pieza · '+selected;d.append(h);
+  const step=document.createElement('select');for(const n of [1,5,10,25])step.add(new Option(n+' cm',n));step.value='5';d.append(step);
+  const info=document.createElement('p');d.append(info);const refresh=()=>{info.textContent='X: '+m.x+' cm · Z: '+m.z+' cm · Elevación: '+m.y+' cm';draw();};
+  for(const [label,key,sign] of [['Izquierda','x',-1],['Derecha','x',1],['Adelante (+Z)','z',1],['Atrás (-Z)','z',-1],['Subir','y',1],['Bajar','y',-1]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{const [lo,hi]=moduleLimits[key];m[key]=Math.max(lo,Math.min(hi,m[key]+sign*Number(step.value)));refresh();};d.append(b);}
+  const rotate=document.createElement('button');rotate.type='button';rotate.textContent='Girar 90°';rotate.onclick=()=>{const dirs=['+z','+x','-z','-x'];m.front=dirs[(dirs.indexOf(m.front)+1)%4];[m.width,m.depth]=[m.depth,m.width];refresh();};d.append(rotate);
+  let accepted=false;const ok=document.createElement('button');ok.type='button';ok.textContent='Conservar movimiento';ok.onclick=()=>{accepted=true;d.close();};const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancelar / deshacer';cancel.onclick=()=>d.close();d.append(ok,cancel);d.onclose=()=>{if(!accepted){Object.assign(m,before);draw();}d.remove();};document.body.append(d);d.showModal();refresh();};
+
 
   for (const input of moduleControls) {
     input.addEventListener('change', () => {
@@ -680,6 +689,7 @@ export function setupKitchenModel(container) {
     if (detail && sample && detailText) {
       detail.hidden = !target;
       selectedModule = moduleNames.get(selected) ?? -1;
+      moveButton.disabled=selectedModule<0;
       if (moduleEditor) {
         moduleEditor.hidden = selectedModule < 0;
         if (selectedModule >= 0) {
