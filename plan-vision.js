@@ -61,7 +61,7 @@ async function localVision(file,active,report){
  const img=await createImageBitmap(file);const canvas=document.createElement('canvas');const s=Math.min(1,1280/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*s));canvas.height=Math.max(1,Math.round(img.height*s));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close();
  report('IA local: interpretando imagen en tu computador. Puede tardar varios minutos…');
  const prompt='Analyze this kitchen drawing. Return JSON only with estimated:true and modules array. Each module has type (base,upper,drawers,island,oven,microwave,sink,cooktop,fridge,shelves,glasscabinet), x,y,z,width,depth,height in centimeters and front (+z,-z,+x,-x). x,z are footprint minimum coordinates, y is elevation above floor. Infer wall runs and corners from perspective, keep actual relative positions, do not invent unseen furniture. If unclear return empty modules. All dimensions positive, coordinates nonnegative.';
- const response=await fetch(endpoint+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(240000),body:JSON.stringify({model:chosen.name,stream:false,format:'json',messages:[{role:'user',content:prompt,images:[canvas.toDataURL('image/jpeg',.9).split(',')[1]]}],options:{temperature:0,num_predict:4096}})});
+ const response=await fetch(endpoint+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(480000),body:JSON.stringify({model:chosen.name,stream:false,format:'json',messages:[{role:'user',content:prompt,images:[canvas.toDataURL('image/jpeg',.9).split(',')[1]]}],options:{temperature:0,num_predict:4096}})});
  if(!response.ok)throw Error('IA local HTTP '+response.status);
  const data=JSON.parse((await response.json()).message.content);return {...data,estimated:true};
 }
@@ -79,17 +79,19 @@ export async function applyPlanVision(client, file, model, active, report, local
     let cached=await analysisCache(key);try{if(key&&!cached)cached=JSON.parse(sessionStorage.getItem(key)||'null');}catch{}
     const body = new FormData();
     body.set('file', file);
-    let timer;let {data,error}=cached?{data:cached,error:null}:await Promise.race([client.functions.invoke('interpret-plan',{body}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Tiempo de espera de IA agotado')),95000);})]).finally(()=>clearTimeout(timer));
-    if (!active()) return;
-    if(error){try{data=await localVision(file,active,report);if(Array.isArray(data?.modules)&&data.modules.length)error=null;}catch(e){failure=' Respaldo local: '+String(e?.message||e).slice(0,150);}}
-    if(!active())return;
-    if (error) {
-      const result = await error.context?.json?.().catch(() => null);
-      failure=(messages[result?.code]||'Error del servidor')+' (HTTP '+(error.context?.status||'desconocido')+').'+failure; if(active())report(failure+' El modelo visible es anterior; no corresponde a un análisis confirmado del archivo actual.');
-      if(active()) {try {if(!await localPlan(file,model,active,report)&&active())report(failure+' El análisis local no encontró contornos confirmados. El modelo visible es anterior; no corresponde a un análisis confirmado del archivo actual.');}catch{if(active())report('No se pudieron detectar contornos locales. El modelo visible puede pertenecer al archivo anterior.');}}
-      return;
+    let data=cached, source=cached?'Análisis guardado':'IA local Qwen', errors=[];
+    const valid=d=>Array.isArray(d?.modules)&&d.modules.length>0&&d.modules.every(m=>m&&['x','y','z','width','depth','height'].every(k=>Number.isFinite(m[k]))&&['width','depth','height'].every(k=>m[k]>0));
+    if(!valid(data)){
+      try{report('Conectando con Ollama en este computador…');data=await localVision(file,active,report);if(!valid(data))throw Error('Qwen devolvió geometría inválida');}
+      catch(e){errors.push('Ollama: '+String(e?.message||e));data=null;}
     }
-    if(!Array.isArray(data?.modules)||!data.modules.length||data.modules.some(m=>!m||!['x','y','z','width','depth','height'].every(k=>Number.isFinite(m[k]))||['width','depth','height'].some(k=>m[k]<=0)))throw new Error('La IA devolvió geometría incompleta o inválida');
+    if(!active())return;
+    if(!valid(data)){
+      source='Gemini';report(errors.join('; ')+'. Intentando Gemini…');
+      let timer;try{const result=await Promise.race([client.functions.invoke('interpret-plan',{body}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tiempo agotado')),95000);})]);if(result.error)throw Error('HTTP '+(result.error.context?.status||'desconocido'));data=result.data;if(!valid(data))throw Error('Geometría inválida');}catch(e){errors.push('Gemini: '+String(e?.message||e));data=null;}finally{clearTimeout(timer);}
+    }
+    if(!active())return;
+    if(!valid(data)){report(errors.join('; ')+'. No se generó un modelo nuevo. Usa análisis geométrico manual si lo deseas.');return;}
     const review=spatialReview(data.modules);
     if (!model.applyLayout(review.modules, data?.estimated || review.fixes.length>0)) {
       report(messages.unsupported);
@@ -100,7 +102,7 @@ export async function applyPlanVision(client, file, model, active, report, local
     if(review.notes.length||review.fixes.length){const d=document.createElement('dialog');d.style.cssText='max-width:min(90vw,600px);max-height:75vh;overflow:auto';const h=document.createElement('h3');h.textContent='Validación espacial de la propuesta';d.append(h);for(const line of [...review.fixes,...review.notes,'Revisa esquinas y elementos faltantes comparando con el original.']){const p=document.createElement('p');p.textContent=line;d.append(p);}const undo=document.createElement('button');undo.textContent='Restaurar coordenadas de IA';undo.onclick=()=>{if(active())model.applyLayout(data.modules,data.estimated);d.close();};const ok=document.createElement('button');ok.textContent='Conservar propuesta';ok.onclick=()=>d.close();d.append(undo,ok);d.onclose=()=>d.remove();document.body.append(d);d.showModal();}
     const received=data.modules.length, accepted=model.read()?.layoutModules?.length;
     const counts=Object.entries(data.modules.reduce((a,m)=>(a[m.type]=(a[m.type]||0)+1,a),{})).map(([k,v])=>k+': '+v).join(', ');
-    report((cached?'Análisis guardado recuperado para este mismo archivo: ':'IA: ')+received+' módulos recibidos; '+(Number.isInteger(accepted)?accepted+' aceptados. ':'')+counts+'. '+(data.estimated?'Medidas estimadas. ':'')+'Compara con el plano original antes de guardar.');
+    report((source+': ')+received+' módulos recibidos; '+(Number.isInteger(accepted)?accepted+' aceptados. ':'')+counts+'. '+(data.estimated?'Medidas estimadas. ':'')+'Compara con el plano original antes de guardar.');
   } catch(e) {
     failure=String(e?.message||e).slice(0,180);
     if (active()) {report(failure+'. Intentando reconocimiento local…');try{if(!await localPlan(file,model,active,report)&&active())report(failure+'. Sin contornos confirmados. El modelo visible es anterior; no corresponde a un análisis confirmado del archivo actual.');}catch{if(active())report('No se pudo analizar el plano localmente. El modelo visible puede pertenecer al archivo anterior.');}}
