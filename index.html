@@ -9,13 +9,47 @@
 #catalog img{aspect-ratio:4/3;height:auto;border-radius:8px}
 #catalog .quote{margin-top:auto}
 .quote{display:inline-block;background:#52683c;color:white;padding:12px;border-radius:8px}
-[hidden]{display:none!important}#cover{height:auto;max-height:460px;border-radius:12px}#heroSection,#catalogSection{margin-bottom:32px}</style><header><nav><strong id="brand">VILLA MADERA · EBANISTERÍA</strong><a href="admin.html">Administración</a></nav></header><main><section id="heroSection"><img id="logo" hidden alt="Logo Villa Madera"><img id="cover" hidden alt=""><h1 id="heroTitle">Muebles que transforman tus espacios</h1><p id="heroText">Diseño y fabricación a medida para hogares y negocios.</p></section><section id="catalogSection"><h2 id="catalogTitle">Explora nuestro catálogo</h2><div class="catalog-filters">
+[hidden]{display:none!important}#cover{height:auto;max-height:460px;border-radius:12px}#heroSection,#catalogSection{margin-bottom:32px}
+nav{flex-wrap:wrap;gap:12px}
+.nav-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+#openCart{border-color:currentColor;background:#fff;color:#385331}
+#catalog .product-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+#catalog .product-actions a{align-self:stretch}
+#contact{position:fixed;bottom:16px;right:16px;z-index:1;background:#196443;color:#fff;box-shadow:0 3px 12px #0003}
+footer{padding-bottom:76px}
+#cartDialog{box-sizing:border-box;width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);border:0;border-radius:14px;padding:20px;color:#583b27}
+#cartDialog::backdrop{background:#20160f80}
+#cartDialog h2{margin:0}
+.cart-heading,.cart-quantity,.cart-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cart-heading{justify-content:space-between}
+#cartItems{padding:0;list-style:none}
+#cartItems li{padding:12px 0;border-bottom:1px solid #ddd4c4;overflow-wrap:anywhere}
+.cart-quantity{margin-top:8px}
+.cart-quantity button{min-width:44px}
+button:disabled{opacity:.55;cursor:default}
+</style><header><nav><strong id="brand">VILLA MADERA · EBANISTERÍA</strong><div class="nav-actions"><a href="admin.html">Administración</a><button id="openCart" type="button">Carrito (0)</button></div></nav></header><main><section id="heroSection"><img id="logo" hidden alt="Logo Villa Madera"><img id="cover" hidden alt=""><h1 id="heroTitle">Muebles que transforman tus espacios</h1><p id="heroText">Diseño y fabricación a medida para hogares y negocios.</p></section><section id="catalogSection"><h2 id="catalogTitle">Explora nuestro catálogo</h2><div class="catalog-filters">
 <label>Buscar muebles<input id="search" type="search" placeholder="Nombre, categoría o descripción" disabled></label>
 <label>Categoría<select id="category" disabled><option value="">Todas las categorías</option></select></label>
 </div>
 <p id="status" role="status">Cargando catálogo…</p>
 <button id="retry" type="button" hidden>Reintentar</button>
-<div id="catalog"></div></section></main><footer><a id="instagram" href="https://www.instagram.com/villamaderarh/">Instagram · Villa Madera</a></footer><script src="storefront-design.js"></script><script>const base='https://yasxtbcaqzxakcrtnudh.supabase.co/rest/v1/',key='sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i';
+<div id="catalog"></div></section></main><footer><a id="instagram" href="https://www.instagram.com/villamaderarh/">Instagram · Villa Madera</a></footer>
+<a id="contact" class="quote" hidden>WhatsApp</a>
+<dialog id="cartDialog" aria-labelledby="cartTitle">
+  <div class="cart-heading">
+    <h2 id="cartTitle">Tu carrito</h2>
+    <form method="dialog"><button>Cerrar</button></form>
+  </div>
+  <p id="cartStatus" role="status"></p>
+  <ul id="cartItems"></ul>
+  <p id="cartSubtotal" hidden></p>
+  <div class="cart-actions">
+    <a id="sendCart" class="quote" hidden>Cotizar por WhatsApp</a>
+    <button id="copyCart" type="button" hidden>Copiar cotización</button>
+  </div>
+</dialog>
+<p id="cartNotice" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
+<script src="storefront-design.js"></script><script>const base='https://yasxtbcaqzxakcrtnudh.supabase.co/rest/v1/',key='sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i';
 
 let products = [], settings = {}, catalogReady = false;
 const el = id => document.getElementById(id);
@@ -53,20 +87,150 @@ function productCard(product) {
     card.append(item);
   }
 
+  const actions = document.createElement('div');
+  actions.className = 'product-actions';
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.textContent = 'Agregar al carrito';
+  add.setAttribute('aria-label', 'Agregar ' + name + ' al carrito');
+  add.addEventListener('click', () => {
+    const id = String(product.id);
+    changeQuantity(id, (quantities.get(id) || 0) + 1);
+    el('cartNotice').textContent = name + ' en el carrito: ' + quantities.get(id);
+  });
   const quote = document.createElement('a');
-  const whatsapp = settings.whatsapp || '';
-  const canUseWhatsApp = /^\d{8,15}$/.test(whatsapp);
+  const link = whatsappLink('Hola, quiero cotizar ' + name);
   quote.className = 'quote';
-  quote.href = canUseWhatsApp
-    ? 'https://wa.me/' + whatsapp + '?text=' + encodeURIComponent('Hola, quiero cotizar ' + name)
-    : el('instagram').href;
-  quote.textContent = canUseWhatsApp ? 'Cotizar por WhatsApp' : 'Consultar por Instagram';
+  quote.href = link || el('instagram').href;
+  quote.textContent = link ? 'Cotizar por WhatsApp' : 'Consultar por Instagram';
   quote.setAttribute('aria-label', quote.textContent + ' por ' + name);
-  card.append(quote);
+  actions.append(add, quote);
+  card.append(actions);
   return card;
 }
 
+const embeddedPreview = window.parent !== window && new URLSearchParams(location.search).has('preview');
+const cartKey = 'villa-madera-cart';
+const maxQuantity = 99;
+const quantities = new Map();
+if (!embeddedPreview) {
+  try {
+    for (const [id, quantity] of JSON.parse(localStorage.getItem(cartKey) || '[]')) {
+      if (typeof id === 'string' && Number.isInteger(quantity) && quantity > 0 && quantity <= maxQuantity) {
+        quantities.set(id, quantity);
+      }
+    }
+  } catch {
+    quantities.clear();
+  }
+}
+
+function whatsappLink(message) {
+  const number = String(settings.whatsapp || '').trim();
+  return /^[1-9]\d{7,14}$/.test(number)
+    ? 'https://wa.me/' + number + '?text=' + encodeURIComponent(message)
+    : '';
+}
+
+function changeQuantity(id, quantity) {
+  if (quantity > maxQuantity) return;
+  if (quantity > 0) quantities.set(id, quantity);
+  else quantities.delete(id);
+  if (!embeddedPreview) {
+    try { localStorage.setItem(cartKey, JSON.stringify([...quantities])); }
+    catch { /* The cart remains usable for this visit. */ }
+  }
+  renderCart();
+}
+
+function cartMessage(items) {
+  return ['Hola, quisiera cotizar estos muebles de Villa Madera:',
+    ...items.map(({product, quantity}) => quantity + ' × ' + (product.name || 'Mueble'))].join('\n');
+}
+
+let quoteToCopy = '';
+
+function renderCart() {
+  const items = products.filter(product => quantities.has(String(product.id))).map(product => ({
+    product, quantity: quantities.get(String(product.id))
+  }));
+  const count = items.reduce((sum, item) => sum + item.quantity, 0);
+  el('openCart').textContent = 'Carrito (' + count + ')';
+  const focus = document.activeElement;
+  el('cartItems').replaceChildren();
+  let nextFocus;
+  const findFocus = focus?.dataset.cartControl;
+  for (const {product, quantity} of items) {
+    const id = String(product.id);
+    const name = product.name || 'Mueble';
+    const row = document.createElement('li');
+    const title = document.createElement('strong');
+    title.textContent = name;
+    const controls = document.createElement('div');
+    controls.className = 'cart-quantity';
+    const counter = document.createElement('span');
+    counter.textContent = 'Cantidad: ' + quantity;
+    controls.append(counter);
+    for (const [label, accessibleName, nextQuantity] of [
+      ['−', 'Reducir cantidad de ' + name, quantity - 1],
+      ['+', 'Aumentar cantidad de ' + name, quantity + 1],
+      ['Quitar', 'Quitar ' + name, 0]
+    ]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.setAttribute('aria-label', accessibleName);
+      button.dataset.cartControl = id + ':' + label;
+      button.disabled = nextQuantity > maxQuantity;
+      button.addEventListener('click', () => changeQuantity(id, nextQuantity));
+      if (button.dataset.cartControl === findFocus && !button.disabled) nextFocus = button;
+      controls.append(button);
+    }
+    row.append(title, controls);
+    el('cartItems').append(row);
+  }
+  if (findFocus) (nextFocus || el('cartItems').querySelector('button') || el('cartDialog').querySelector('button')).focus();
+
+  const priced = items.filter(({product}) => product.price != null &&
+    String(product.price).trim() !== '' && Number.isFinite(Number(product.price)));
+  const subtotal = priced.reduce((sum, {product, quantity}) => sum + Number(product.price) * quantity, 0);
+  el('cartSubtotal').hidden = !priced.length;
+  el('cartSubtotal').textContent = (priced.length < items.length ? 'Subtotal de muebles con precio: ' : 'Subtotal: ') + money.format(subtotal);
+
+  quoteToCopy = items.length ? cartMessage(items) : '';
+  const link = items.length ? whatsappLink(quoteToCopy) : '';
+  const send = el('sendCart');
+  send.hidden = !items.length;
+  send.href = link || el('instagram').href;
+  send.textContent = link ? 'Cotizar por WhatsApp' : 'Abrir Instagram';
+  el('copyCart').hidden = !items.length || !!link;
+  el('cartStatus').textContent = !catalogReady ? 'El carrito estará disponible cuando cargue el catálogo.'
+    : !items.length ? 'Tu carrito está vacío.'
+    : link ? 'Revisa tus muebles y solicita una cotización por WhatsApp.'
+    : 'Puedes copiar tu cotización y enviarla por Instagram.';
+
+  const contact = el('contact');
+  const contactLink = whatsappLink('Hola, quisiera información sobre los muebles de Villa Madera.');
+  contact.href = contactLink || el('instagram').href;
+  contact.textContent = contactLink ? 'WhatsApp' : 'Contactar por Instagram';
+  contact.hidden = false;
+}
+
+el('openCart').addEventListener('click', () => {
+  renderCart();
+  el('cartDialog').showModal();
+});
+el('copyCart').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(quoteToCopy);
+    el('cartStatus').textContent = 'Cotización copiada.';
+  } catch {
+    el('cartStatus').textContent = 'No pudimos copiar automáticamente. Puedes seleccionar el texto: ' + quoteToCopy;
+  }
+});
+
 function render() {
+  renderCart();
   if (!catalogReady) return;
   const category = el('category').value;
   const words = normalize(el('search').value).trim().split(/\s+/).filter(Boolean);
@@ -104,7 +268,6 @@ for (const id of ['logo', 'cover']) {
   img.addEventListener('error', () => { img.hidden = true; });
 }
 
-const embeddedPreview = window.parent !== window && new URLSearchParams(location.search).has('preview');
 if (embeddedPreview) {
   document.querySelector('header a').hidden = true;
   document.addEventListener('click', event => {
@@ -129,6 +292,7 @@ async function loadSettings() {
 el('search').addEventListener('input', render);
 el('category').addEventListener('change', render);
 el('retry').addEventListener('click', loadCatalog);
+renderCart();
 loadCatalog();
 if (!embeddedPreview) loadSettings().catch(error => console.warn('No se pudo cargar la configuración de la tienda', error));
 </script></html>
