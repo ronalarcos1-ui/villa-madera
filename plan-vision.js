@@ -30,6 +30,16 @@ async function localPlan(file,model,active,report){
   return await new Promise(resolve=>{const finish=v=>{dialog.remove();resolve(v);};cancel.onclick=()=>finish(false);dialog.oncancel=e=>{e.preventDefault();finish(false);};ok.onclick=()=>{if(!active())return finish(false);if(!scale.valueAsNumber||!scale.checkValidity()||!choices.some(x=>x.check.checked)){scale.reportValidity();title.textContent='Introduce la escala y selecciona al menos un mueble.';return;}const k=scale.valueAsNumber/w;const modules=choices.filter(x=>x.check.checked).map(({r,kind})=>({type:kind.value,x:r.left*k,z:r.top*k,y:kind.value==='upper'?145:kind.value==='window'?90:0,width:(r.right-r.left)*k,depth:(r.bottom-r.top)*k,height:({upper:70,wall:250,door:210,window:110}[kind.value]||88)}));const success=model.applyLayout(modules,true);if(success)report('Propuesta 3D generada. Las alturas y tipos son estimados; verifica escala y distribución antes de fabricar.');finish(!!success);};dialog.showModal();});
 }
 
+function spatialReview(input){
+ const modules=input.map(m=>({...m})), notes=[], fixes=[];
+ const floor=new Set(['base','drawers','island','oven']), support=new Set(['base','drawers','island']);
+ const overlap=(a,b)=>Math.max(0,Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.z+a.depth,b.z+b.depth)-Math.max(a.z,b.z));
+ modules.forEach((m,i)=>{if(floor.has(m.type)&&m.y>0&&m.y<=12){fixes.push('Mueble '+(i+1)+': nivelado al suelo');m.y=0;}else if(floor.has(m.type)&&m.y>12)notes.push('Mueble '+(i+1)+' elevado: comprobar apoyo.');});
+ modules.forEach((m,i)=>{if(!['sink','cooktop'].includes(m.type))return;const candidates=modules.filter(b=>support.has(b.type)&&overlap(m,b)>=m.width*m.depth*.8).sort((a,b)=>overlap(m,b)-overlap(m,a));const b=candidates[0];if(!b){notes.push('Elemento '+(i+1)+' sin gabinete de apoyo identificado.');return;}const target=b.y+b.height;if(Math.abs(m.y-target)>0.5){m.y=target;fixes.push('Elemento '+(i+1)+': ajustado al mesón.');}});
+ for(let i=0;i<modules.length;i++)for(let j=i+1;j<modules.length;j++){const a=modules[i],b=modules[j];if(!floor.has(a.type)||!floor.has(b.type))continue;if(overlap(a,b)>25&&Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y)>2)notes.push('Posible colisión de muebles '+(i+1)+' y '+(j+1)+'.');}
+ return {modules,notes,fixes};
+}
+
 export async function applyPlanVision(client, file, model, active, report, localOnly=false) {
   if (!active()) return;
   if(localOnly){report('Analizando archivo localmente…');try{if(!await localPlan(file,model,active,report)&&active())report('Análisis local finalizado sin contornos confirmados. Si es un dibujo en perspectiva, usa análisis IA.');}catch(e){if(active())report('Error de análisis local: '+String(e?.message||e).slice(0,180));}return;}
@@ -45,11 +55,13 @@ export async function applyPlanVision(client, file, model, active, report, local
       if(active()) {try {if(!await localPlan(file,model,active,report)&&active())report('No se detectaron contornos confirmados. Usa el trazado manual.');}catch{if(active())report('No se pudieron detectar contornos locales. Usa el trazado manual.');}}
       return;
     }
-    if (!model.applyLayout(data?.modules, data?.estimated)) {
+    const review=spatialReview(Array.isArray(data?.modules)?data.modules:[]);
+    if (!model.applyLayout(review.modules, data?.estimated || review.fixes.length>0)) {
       report(messages.unsupported);
       await localPlan(file,model,active,report);
       return;
     }
+    if(review.notes.length||review.fixes.length){const d=document.createElement('dialog');d.style.cssText='max-width:min(90vw,600px);max-height:75vh;overflow:auto';const h=document.createElement('h3');h.textContent='Validación espacial de la propuesta';d.append(h);for(const line of [...review.fixes,...review.notes,'Revisa esquinas y elementos faltantes comparando con el original.']){const p=document.createElement('p');p.textContent=line;d.append(p);}const undo=document.createElement('button');undo.textContent='Restaurar coordenadas de IA';undo.onclick=()=>{if(active())model.applyLayout(data.modules,data.estimated);d.close();};const ok=document.createElement('button');ok.textContent='Conservar propuesta';ok.onclick=()=>d.close();d.append(undo,ok);d.onclose=()=>d.remove();document.body.append(d);d.showModal();}
     const received=data.modules.length, accepted=model.read()?.layoutModules?.length;
     const counts=Object.entries(data.modules.reduce((a,m)=>(a[m.type]=(a[m.type]||0)+1,a),{})).map(([k,v])=>k+': '+v).join(', ');
     report('IA: '+received+' módulos recibidos; '+(Number.isInteger(accepted)?accepted+' aceptados. ':'')+counts+'. '+(data.estimated?'Medidas estimadas. ':'')+'Compara con el plano original antes de guardar.');
