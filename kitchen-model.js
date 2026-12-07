@@ -27,7 +27,7 @@ const sides = [
 
 const moduleTypes = {
   base:'Gabinete bajo', upper:'Gabinete alto', island:'Isla',
-  sink:'Lavaplatos', cooktop:'Cubierta de cocción', appliance:'Electrodoméstico'
+  sink:'Lavaplatos', cooktop:'Cubierta de cocción', appliance:'Electrodoméstico', wall:'Pared', door:'Puerta arquitectónica', window:'Ventana'
 };
 const moduleLimits = {
   x:[0,1600], z:[0,1600], y:[0,400], width:[4,1200], depth:[4,1200], height:[1,400]
@@ -485,6 +485,11 @@ export function setupKitchenModel(container) {
         const {x,y,z,width,height,depth,type} = item;
         const name = moduleTypes[type] + ' ' + (index+1);
         moduleNames.set(name, index);
+        if(['wall','door','window'].includes(type)) {
+          const color={wall:'#e8e4db',door:'#a58a69',window:'#a8d5df'}[type];
+          box(x,y,z,width,height,depth,color,type==='window'?'glass':'',name);
+          continue;
+        }
         const fixture = {sink:'steel', cooktop:'glass', appliance:'steel'}[type];
         if (fixture) {
           box(x,y,z,width,height,depth,finishes[fixture].color,fixture,name);
