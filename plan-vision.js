@@ -68,7 +68,7 @@ function buildRuns(data){
  }
  }
  }
- if(modules.some(m=>m.x<0||m.z<0)||!modules.length||modules.length>64)throw Error('Distribución fuera de límites');
+ if(modules.some(m=>m.x<0||m.z<0)||modules.length<2||modules.length>64)throw Error('Distribución fuera de límites');
  return {modules,walls,estimated:true,structured:true,notes};
 }
 function confirmProposal(data,review,source,errors,active){
@@ -86,7 +86,7 @@ async function localVision(file,active,report){
  if(!active())throw Error('Análisis cancelado');
  const img=await createImageBitmap(file);const canvas=document.createElement('canvas');const s=Math.min(1,1280/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*s));canvas.height=Math.max(1,Math.round(img.height*s));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close();
  report('IA local: interpretando imagen en tu computador. Puede tardar varios minutos…');
- const prompt='Read the actual kitchen drawing. Identify wall lengths from dimension labels (convert mm to cm), then inventory each wall in order. JSON only: {"runs":[{"x":0,"z":0,"axis":"x","front":"+z","length":300,"lower":[{"type":"base","offset":0,"width":60,"depth":60,"height":88}],"upper":[]} ]}. Example schema only, never copy example dimensions. Each run starts at minimum coordinate along axis, x,z are back wall coordinates. Adjacent perpendicular runs must meet at corner; leave corner clearance so footprints do not overlap. offset is distance along wall. Upper items may specify y elevation. Types base,upper,drawers,oven,microwave,fridge,shelves,glasscabinet,appliance. Do not invent unseen items. Return empty runs if uncertain. All units cm.';
+ const prompt='Read the actual kitchen drawing. Identify wall lengths from dimension labels (convert mm to cm), then inventory each wall in order. JSON only: {"runs":[{"x":0,"z":0,"axis":"x","front":"+z","length":300,"lower":[{"type":"base","offset":0,"width":60,"depth":60,"height":88}],"upper":[]} ]}. Example schema only, never copy example dimensions. Each run starts at minimum coordinate along axis, x,z are back wall coordinates. Adjacent perpendicular runs must meet at corner; leave corner clearance so footprints do not overlap. offset is distance along wall. Upper items may specify y elevation. Types base,upper,drawers,oven,microwave,fridge,shelves,glasscabinet,appliance. Do not invent unseen items. Inventory every visible cabinet, appliance and shelf before returning runs. Do not return a single sample cabinet or copy the schema example. Return empty runs if uncertain. All units cm.';
  const response=await fetch(endpoint+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(480000),body:JSON.stringify({model:chosen.name,stream:false,format:'json',messages:[{role:'user',content:prompt,images:[canvas.toDataURL('image/jpeg',.9).split(',')[1]]}],options:{temperature:0,num_predict:4096}})});
  if(!response.ok)throw Error('IA local HTTP '+response.status);
  const data=JSON.parse((await response.json()).message.content);return buildRuns(data);
@@ -101,14 +101,14 @@ export async function applyPlanVision(client, file, model, active, report, local
     const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
     const session=await client.auth.getSession();
     const uid=session.data?.session?.user?.id;
-    const key=uid?'vm-analysis-v2:'+uid+':'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''):'';
+    const key=uid?'vm-analysis-v3:'+uid+':'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''):'';
     let cached=await analysisCache(key);try{if(key&&!cached)cached=JSON.parse(sessionStorage.getItem(key)||'null');}catch{}
     const body = new FormData();
     body.set('file', file);
     let data=cached, source=cached?'Análisis guardado':'IA local Qwen', errors=[];
-    const valid=d=>Array.isArray(d?.modules)&&d.modules.length>0&&d.modules.every(m=>m&&['x','y','z','width','depth','height'].every(k=>Number.isFinite(m[k]))&&['width','depth','height'].every(k=>m[k]>0));
+    const valid=d=>Array.isArray(d?.modules)&&d.modules.length>=2&&d.modules.every(m=>m&&['x','y','z','width','depth','height'].every(k=>Number.isFinite(m[k]))&&['width','depth','height'].every(k=>m[k]>0));
     if(!valid(data)){
-      try{report('Conectando con Ollama en este computador…');data=await localVision(file,active,report);if(!valid(data))throw Error('Qwen devolvió geometría inválida');}
+      try{report('Conectando con Ollama en este computador…');data=await localVision(file,active,report);if(!valid(data))throw Error('Qwen devolvió una propuesta incompleta o geometría inválida');}
       catch(e){errors.push('Ollama: '+String(e?.message||e));data=null;}
     }
     if(!active())return;
