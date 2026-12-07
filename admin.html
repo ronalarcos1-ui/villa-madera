@@ -35,7 +35,7 @@ input[type="color"]{height:42px;padding:4px}
 .order-plans p{margin:6px 0}
 .order-plans ul{margin:8px 0;padding-left:20px;overflow-wrap:anywhere}
 .order-plans button{width:auto}
-</style><header><a href="./">← Villa Madera</a></header><main><h1>Mi cuenta</h1><p id="msg" role="status"></p><section id="login"><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><section class="panel" id="accountForms"><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="orders">Cotizaciones y pedidos</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><h2>Editor visual</h2><figure id="preview">
+</style><header><a href="./">← Villa Madera</a></header><main><h1>Mi cuenta</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="orders">Cotizaciones y pedidos</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><h2>Editor visual</h2><figure id="preview">
   <iframe id="previewFrame" title="Vista previa de Villa Madera"></iframe>
   <figcaption>Vista previa de la tienda. Usa «Editar producto» en el cuadro que quieras cambiar.</figcaption>
 </figure>
@@ -154,7 +154,61 @@ input[type="color"]{height:42px;padding:4px}
     <button id="closeOrder" type="button">Cerrar</button>
   </form>
 </dialog>
-<script src="storefront-design.js?v=orders"></script><script type="module">import{setupOrderTracking}from'./order-tracking.js?v=plans';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}async function refresh(){const r=await s.auth.getUser();const u=r.data.user;e('login').hidden=!!u;e('account').hidden=!u;e('owner').hidden=true;e('owner').before(e('accountForms'));e('designFields').disabled=true;if(!u){orderTracking.clear();for(const picker of Object.values(designImages))picker.clear();return}e('who').textContent=u.email;if(recovery)return;const a=await run(()=>s.rpc('vm_claim_owner'));if(a?.data===true){e('owner').hidden=false;const r=await run(()=>s.from('settings').select('*').eq('id',1).single());if(r?.data) loadDesign(r.data); else e('saveStatus').textContent='No se pudo cargar el diseño. Vuelve a iniciar sesión.'}else orderTracking.clear()}e('credentials').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.signInWithPassword({email:e('email').value,password:e('password').value}))){say('Sesión iniciada');await refresh()}};e('register').onclick=async()=>{if(!e('credentials').reportValidity())return;if(await run(()=>s.auth.signUp({email:e('email').value,password:e('password').value,options:{emailRedirectTo:redirect}}))){say('Revisa tu correo para verificar la cuenta');await refresh()}};e('forgot').onclick=async()=>{if(!e('email').reportValidity()||!e('email').value)return;if(await run(()=>s.auth.resetPasswordForEmail(e('email').value,{redirectTo:redirect})))say('Revisa tu correo para recuperar la contraseña')};e('change').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({email:e('newemail').value},{emailRedirectTo:redirect})))say('Confirma el cambio desde tu correo')};e('pass').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({password:e('newpass').value}))){recovery=false;say('Contraseña actualizada');await refresh()}};e('transfer').onsubmit=async ev=>{ev.preventDefault();if(!confirm('¿Transferir la propiedad y perder tus permisos?'))return;if(await run(()=>s.rpc('vm_transfer_owner',{new_email:e('target').value}))){say('Propiedad transferida');await refresh()}};e('logout').onclick=async()=>{await run(()=>s.auth.signOut());await refresh()};
+<script src="storefront-design.js?v=orders"></script><script type="module">import{setupOrderTracking}from'./order-tracking.js?v=plans';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
+let refreshVersion = 0;
+let userId = null;
+
+async function refresh() {
+  const version = ++refreshVersion;
+  const result = await run(() => s.auth.getUser().then(response => {
+    if (response.error?.name === 'AuthSessionMissingError') return null;
+    return response;
+  }));
+  if (version !== refreshVersion) return;
+  const user = result?.data.user;
+  const changedUser = userId !== (user?.id ?? null);
+  userId = user?.id ?? null;
+  if (changedUser) {
+    e('account').hidden = true;
+    e('owner').hidden = true;
+    e('accountForms').hidden = true;
+    e('designFields').disabled = true;
+    orderTracking.clear();
+    for (const picker of Object.values(designImages)) picker.clear();
+    selectTab('design');
+  }
+  e('login').hidden = !!user;
+  if (!user) {
+    e('adminLoading').hidden = true;
+    return;
+  }
+
+  e('who').textContent = user.email;
+  const access = recovery ? null : await run(() => s.rpc('vm_claim_owner'));
+  if (version !== refreshVersion) return;
+  const isOwner = !recovery && access?.data === true;
+  const loadEditor = isOwner && (e('owner').hidden || e('designFields').disabled);
+
+  if (isOwner) e('configuration').append(e('accountForms'));
+  else {
+    e('owner').before(e('accountForms'));
+    e('designFields').disabled = true;
+    orderTracking.clear();
+  }
+  e('change').hidden = recovery;
+  e('accountForms').hidden = !isOwner && !recovery && access?.data !== false;
+  e('owner').hidden = !isOwner;
+  e('account').hidden = false;
+  e('adminLoading').hidden = true;
+
+  if (!loadEditor) return;
+  const settings = await run(() => s.from('settings').select('*').eq('id', 1).single());
+  if (version !== refreshVersion) return;
+  if (settings?.data) loadDesign(settings.data);
+  else e('saveStatus').textContent = 'No se pudo cargar el diseño. Vuelve a iniciar sesión.';
+}
+
+e('credentials').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.signInWithPassword({email:e('email').value,password:e('password').value}))){say('Sesión iniciada');await refresh()}};e('register').onclick=async()=>{if(!e('credentials').reportValidity())return;if(await run(()=>s.auth.signUp({email:e('email').value,password:e('password').value,options:{emailRedirectTo:redirect}}))){say('Revisa tu correo para verificar la cuenta');await refresh()}};e('forgot').onclick=async()=>{if(!e('email').reportValidity()||!e('email').value)return;if(await run(()=>s.auth.resetPasswordForEmail(e('email').value,{redirectTo:redirect})))say('Revisa tu correo para recuperar la contraseña')};e('change').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({email:e('newemail').value},{emailRedirectTo:redirect})))say('Confirma el cambio desde tu correo')};e('pass').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({password:e('newpass').value}))){recovery=false;say('Contraseña actualizada');await refresh()}};e('transfer').onsubmit=async ev=>{ev.preventDefault();if(!confirm('¿Transferir la propiedad y perder tus permisos?'))return;if(await run(()=>s.rpc('vm_transfer_owner',{new_email:e('target').value}))){say('Propiedad transferida');await refresh()}};e('logout').onclick=async()=>{await run(()=>s.auth.signOut());await refresh()};
 const {defaults, httpsImage} = storefrontDesign;
 const frame = e('previewFrame');
 let savedDesign = {};
@@ -196,7 +250,6 @@ function loadDesign(settings) {
   e('cover').value = settings.cover || '';
   for (const picker of Object.values(designImages)) picker.refresh();
   e('wa').value = settings.whatsapp || '';
-  e('configuration').append(e('accountForms'));
   e('designFields').disabled = false;
   if (!frame.hasAttribute('src')) frame.src = './index.html?preview=1';
   preview();
@@ -424,16 +477,30 @@ e('productForm').onsubmit = async event => {
 const tabs = document.querySelectorAll('[data-tab]');
 const orderTracking = setupOrderTracking(s);
 e('orderPlansImport').addEventListener('click', () => e('orderPlans').click());
+function selectTab(id) {
+  for (const item of tabs) {
+    const selected = item.dataset.tab === id;
+    e(item.dataset.tab).hidden = !selected;
+    if (selected) item.setAttribute('aria-current', 'true');
+    else item.removeAttribute('aria-current');
+  }
+}
+
 for (const tab of tabs) {
   tab.onclick = () => {
+    selectTab(tab.dataset.tab);
     if (tab.dataset.tab === 'orders') orderTracking.load();
-    for (const item of tabs) {
-      const selected = item === tab;
-      e(item.dataset.tab).hidden = !selected;
-      if (selected) item.setAttribute('aria-current', 'true');
-      else item.removeAttribute('aria-current');
-    }
   };
 }
 
-s.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){recovery=true;say('Introduce tu nueva contraseña')}setTimeout(refresh,0)});refresh();</script></html>
+s.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY') {
+    recovery = true;
+    say('Introduce tu nueva contraseña');
+  }
+  if (event === 'SIGNED_OUT') recovery = false;
+  if (event === 'INITIAL_SESSION' || event === 'PASSWORD_RECOVERY' ||
+      event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && session?.user.id !== userId)) {
+    setTimeout(refresh, 0);
+  }
+});</script></html>
