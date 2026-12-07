@@ -1,3 +1,4 @@
+import {createSurfaceRenderer} from './model-surfaces.js';
 import {finishTexture} from './finish-textures.js';
 
 const views = {
@@ -50,6 +51,7 @@ export function setupKitchenModel(container) {
   }
   const canvas = section.querySelector('canvas');
   const context = canvas.getContext('2d');
+  const surfaces = createSurfaceRenderer();
   const controls = Object.fromEntries([...section.querySelectorAll('[data-model]')].map(input => [input.dataset.model, input]));
 
   const inspect = section.querySelector('[data-inspect-part]');
@@ -71,7 +73,6 @@ export function setupKitchenModel(container) {
   let panY = 0;
   let drag = null;
   let selected = '';
-  let drawnFaces = [];
   let partNames = [];
 
   function selectPart(name) {
@@ -82,19 +83,10 @@ export function setupKitchenModel(container) {
     draw();
   }
 
-  function contains(points, x, y) {
-    let inside = false;
-    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-      const [xi, yi] = points[i], [xj, yj] = points[j];
-      if ((yi > y) !== (yj > y) && x < (xj-xi)*(y-yi)/(yj-yi)+xi) inside = !inside;
-    }
-    return inside;
-  }
-
   function pick(event) {
     const rect = canvas.getBoundingClientRect();
-    const hit = drawnFaces.findLast(face => contains(face.points, event.clientX-rect.left, event.clientY-rect.top));
-    if (hit?.part) selectPart(hit.part);
+    const part = surfaces.partAt(event.clientX-rect.left, event.clientY-rect.top);
+    if (part) selectPart(part);
   }
 
   canvas.addEventListener('pointerdown', event => {
@@ -259,11 +251,7 @@ export function setupKitchenModel(container) {
         const facing = rotate(normal);
         if (project(facing)[2] <= 1e-8) continue;
         const face = points.map(i => corners[i]);
-        const [nx, ny, nz] = facing;
-        faces.push({
-          points: face, depth: face.reduce((sum, p) => sum + p[2], 0) / 4,
-          light: 0.77 + ny * 0.16 - nx * 0.10 + nz * 0.07, color, material, part
-        });
+        faces.push({points: face, color, texture: finishes[material].texture, part});
       }
     }
 
@@ -361,9 +349,10 @@ export function setupKitchenModel(container) {
     const frame = target ? bounds(target.corners) : complete;
     const overviewScale = fit(complete);
     const scale = zoom * (target ? Math.min(Math.max(fit(frame)*0.85, overviewScale*1.45), overviewScale*5) : overviewScale);
-    const point = ([x,y]) => [
+    const point = ([x,y,z]) => [
       width/2+panX+(x-(frame.left+frame.right)/2)*scale,
-      height/2+panY+(y-(frame.top+frame.bottom)/2)*scale
+      height/2+panY+(y-(frame.top+frame.bottom)/2)*scale,
+      z
     ];
 
     const background = context.createLinearGradient(0,0,0,height);
@@ -383,30 +372,7 @@ export function setupKitchenModel(container) {
       context.restore();
     }
 
-    faces.sort((a, b) => a.depth - b.depth);
-    drawnFaces = [];
-    for (const face of faces) {
-      const points = face.points.map(point);
-      drawnFaces.push({points, part: face.part});
-      const [origin, first, , last] = points;
-      context.beginPath();
-      points.forEach(([x,y], i) => i ? context.lineTo(x,y) : context.moveTo(x,y));
-      context.closePath();
-      const rgb = [1,3,5].map(i => Math.round(parseInt(face.color.slice(i,i+2),16)*face.light));
-      context.fillStyle = 'rgb(' + rgb.join(',') + ')';
-      context.fill();
-      const texture = finishTexture(finishes[face.material]?.texture);
-      if (texture) {
-        context.save();
-        context.clip();
-        context.transform(first[0]-origin[0],first[1]-origin[1],last[0]-origin[0],last[1]-origin[1],origin[0],origin[1]);
-        context.drawImage(texture,0,0,1,1);
-        context.restore();
-      }
-      context.strokeStyle = face.part === selected ? '#335c42' : '#2f2b2750';
-      context.lineWidth = face.part === selected ? 1.3 : 0.65;
-      context.stroke();
-    }
+    surfaces.draw(context, faces.map(face => ({...face, points: face.points.map(point)})), width, height, selected);
     if (detail && sample && detailText) {
       detail.hidden = !target;
       if (target) {
