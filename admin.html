@@ -404,7 +404,7 @@ function loadDesign(settings) {
   for (const picker of Object.values(designImages)) picker.refresh();
   e('wa').value = settings.whatsapp || '';
   e('designFields').disabled = false;
-  if (!frame.hasAttribute('src')) frame.src = './index.html?preview=1&version=presentacion';
+  if (!frame.hasAttribute('src')) frame.src = './index.html?preview=1&version=gallery41';
   preview();
 }
 
@@ -600,6 +600,7 @@ async function openProduct(id) {
   }
 }
 
+const galleryDialog=document.createElement('dialog');galleryDialog.innerHTML='<form><h2>Editar proyecto de galería</h2><label>Nombre<input name="title" required></label><label>Categoría<input name="category" required></label><label>Descripción<textarea name="description"></textarea></label><label>Foto nueva<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label><label><input type="checkbox" name="hidden"> Retirar de la galería pública</label><p role="status"></p><button type="submit">Guardar proyecto</button><button type="button" name="cancel">Cancelar</button></form>';document.body.append(galleryDialog);const gf=galleryDialog.querySelector('form');let galleryFile='';gf.elements.cancel.onclick=()=>galleryDialog.close();window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==frame.contentWindow||e('owner').hidden||event.data?.type!=='vm-edit-gallery')return;const file=event.data.file;if(typeof file!=='string'||!/^[a-z0-9-]+$/.test(file))return;galleryFile=file;const old=savedDesign.galleryEdits?.[file]||{};gf.reset();gf.elements.title.value=old.title||event.data.title||file.replaceAll('-',' ');gf.elements.category.value=old.category||event.data.category||'';gf.elements.description.value=old.description||'';gf.elements.hidden.checked=!!old.hidden;gf.querySelector('p').textContent='';galleryDialog.showModal()});gf.onsubmit=async event=>{event.preventDefault();if(e('owner').hidden)return;const btn=gf.querySelector('[type=submit]');btn.disabled=true;const status=gf.querySelector('p');try{const old=savedDesign.galleryEdits?.[galleryFile]||{};const photo=gf.elements.photo.files[0];const image=photo?await uploadImage('gallery',photo):old.image||null;const design={...savedDesign,galleryEdits:{...savedDesign.galleryEdits,[galleryFile]:{title:gf.elements.title.value.trim(),category:gf.elements.category.value.trim(),description:gf.elements.description.value.trim(),hidden:gf.elements.hidden.checked,image}}};const {data,error}=await s.from('settings').update({design}).eq('id',1).select('id').single();if(error||!data)throw error||Error('No se guardó');savedDesign=design;preview();galleryDialog.close()}catch(err){status.textContent='No se pudo guardar: '+err.message}finally{btn.disabled=false}};
 window.addEventListener('message', event => {
   if (event.origin !== location.origin || event.source !== frame.contentWindow ||
       e('owner').hidden || productDialog.open || event.data?.type !== 'villa-madera-edit-product') return;
