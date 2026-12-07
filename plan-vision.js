@@ -8,6 +8,28 @@ const messages = {
   owner: 'Solo la cuenta propietaria puede analizar planos.'
 };
 
+
+async function localPlan(file,model,active,report){
+  if(!file.type.startsWith('image/'))return false;
+  const img=await createImageBitmap(file);
+  const canvas=document.createElement('canvas'),s=Math.min(1,1000/Math.max(img.width,img.height));
+  canvas.width=Math.round(img.width*s);canvas.height=Math.round(img.height*s);
+  const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);img.close();
+  const w=canvas.width,h=canvas.height,d=ctx.getImageData(0,0,w,h).data;
+  const ink=(x,y)=>{const i=(y*w+x)*4;return d[i+3]>128&&(d[i]+d[i+1]+d[i+2])/3<155;};
+  const lines=(horizontal)=>{const out=[],outer=horizontal?h:w,inner=horizontal?w:h;for(let a=1;a<outer-1;a++){let start=-1,last=-1;for(let b=0;b<inner;b++){if(horizontal?ink(b,a):ink(a,b)){if(start<0)start=b;last=b;}if(start>=0&&(b-last>2||b===inner-1)){if(last-start>=inner*.035)out.push({a,start,end:last});start=-1;}}}return out.sort((a,b)=>(b.end-b.start)-(a.end-a.start)).slice(0,180);};
+  const H=lines(true),V=lines(false),rects=[];
+  for(let i=0;i<H.length;i++)for(let j=i+1;j<H.length;j++){const a=H[i],b=H[j],top=Math.min(a.a,b.a),bottom=Math.max(a.a,b.a),dy=bottom-top;if(dy<h*.035||dy>h*.35)continue;const left=Math.round((a.start+b.start)/2),right=Math.round((a.end+b.end)/2),dx=right-left;if(dx<w*.035||dx>w*.45||Math.abs(a.start-b.start)>5||Math.abs(a.end-b.end)>5)continue;const side=x=>V.some(v=>Math.abs(v.a-x)<=4&&v.start<=top+5&&v.end>=bottom-5);if(!side(left)||!side(right))continue;if(rects.some(r=>Math.abs(r.left-left)<7&&Math.abs(r.top-top)<7&&Math.abs(r.right-right)<7&&Math.abs(r.bottom-bottom)<7))continue;rects.push({left,right,top,bottom});}
+  if(!active()||!rects.length)return false;
+  const dialog=document.createElement('dialog');const title=document.createElement('p');title.textContent='Se detectaron '+rects.length+' contornos rectangulares. Selecciona únicamente los que correspondan a muebles (no paredes, textos ni símbolos).';dialog.append(title);
+  const preview=document.createElement('canvas');preview.width=w;preview.height=h;preview.style.cssText='width:100%;max-height:45vh;object-fit:contain';dialog.append(preview);const pc=preview.getContext('2d');
+  const scale=document.createElement('input');scale.type='number';scale.min='1';scale.max='1600';scale.placeholder='Ancho real de toda la imagen (cm)';dialog.append(scale);
+  const choices=rects.slice(0,24).map((r,i)=>{const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';const kind=document.createElement('select');for(const [v,t] of [['base','Gabinete bajo'],['upper','Gabinete alto'],['island','Isla'],['appliance','Electrodoméstico']])kind.add(new Option(t,v));label.append(check,' Contorno '+(i+1)+' ',kind);dialog.append(label);return {r,check,kind};});
+  const paint=()=>{pc.drawImage(canvas,0,0);pc.font='bold 14px sans-serif';choices.forEach(({r,check},i)=>{pc.strokeStyle=check.checked?'#008000':'#d06000';pc.lineWidth=2;pc.strokeRect(r.left,r.top,r.right-r.left,r.bottom-r.top);pc.fillStyle=pc.strokeStyle;pc.fillText(String(i+1),r.left+2,r.top+15);});};choices.forEach(x=>x.check.onchange=paint);paint();
+  const ok=document.createElement('button'),cancel=document.createElement('button');ok.textContent='Generar 3D seleccionado';cancel.textContent='Cancelar';dialog.append(ok,cancel);dialog.style.cssText='max-width:min(90vw,700px);max-height:85vh;overflow:auto';document.body.append(dialog);
+  return await new Promise(resolve=>{const finish=v=>{dialog.remove();resolve(v);};cancel.onclick=()=>finish(false);dialog.oncancel=e=>{e.preventDefault();finish(false);};ok.onclick=()=>{if(!active())return finish(false);if(!scale.valueAsNumber||!scale.checkValidity()||!choices.some(x=>x.check.checked)){scale.reportValidity();title.textContent='Introduce la escala y selecciona al menos un mueble.';return;}const k=scale.valueAsNumber/w;const modules=choices.filter(x=>x.check.checked).map(({r,kind})=>({type:kind.value,x:r.left*k,z:r.top*k,y:kind.value==='upper'?145:0,width:(r.right-r.left)*k,depth:(r.bottom-r.top)*k,height:kind.value==='upper'?70:88}));const success=model.applyLayout(modules,true);if(success)report('Modelo local generado con contornos seleccionados y medidas estimadas. Verifica la escala.');finish(!!success);};dialog.showModal();});
+}
+
 export async function applyPlanVision(client, file, model, active, report) {
   if (!active()) return;
   report('Interpretando el plano para crear el boceto 3D…');
@@ -19,6 +41,7 @@ export async function applyPlanVision(client, file, model, active, report) {
     if (error) {
       const result = await error.context?.json?.().catch(() => null);
       if (active()) report(messages[result?.code] || 'El análisis no está disponible en este momento. El plano queda como referencia.');
+      if(active()) {try {await localPlan(file,model,active,report);}catch{if(active())report('No se pudieron detectar contornos locales. Usa el trazado manual.');}}
       return;
     }
     if (!model.applyLayout(data?.modules, data?.estimated)) {
