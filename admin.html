@@ -189,7 +189,10 @@ async function refresh() {
   const isOwner = !recovery && access?.data === true;
   const loadEditor = isOwner && (e('owner').hidden || e('designFields').disabled);
 
-  if (isOwner) e('configuration').append(e('accountForms'));
+  if (isOwner) {
+    if (e('owner').hidden) selectTab('design');
+    e('configuration').append(e('accountForms'));
+  }
   else {
     e('owner').before(e('accountForms'));
     e('designFields').disabled = true;
@@ -492,6 +495,12 @@ for (const tab of tabs) {
     if (tab.dataset.tab === 'orders') orderTracking.load();
   };
 }
+
+window.addEventListener('pageshow', event => {
+  if (event.persisted && !e('owner').hidden) {
+    selectTab('design');
+  }
+});
 
 s.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') {
