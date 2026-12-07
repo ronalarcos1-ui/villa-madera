@@ -319,6 +319,10 @@ export function setupKitchenModel(container) {
   });
 
   inspect?.addEventListener('change', () => selectPart(inspect.value));
+  if(inspect){
+    const picker=document.createElement('button');picker.type='button';picker.textContent='Abrir lista de piezas';inspect.after(picker);
+    picker.onclick=()=>{const d=document.createElement('dialog');d.style.cssText='width:min(90vw,520px);max-height:75vh;overflow:auto;padding:18px';const h=document.createElement('h3');h.textContent='Seleccionar pieza';d.append(h);for(const opt of Array.from(inspect.options)){const b=document.createElement('button');b.type='button';b.textContent=opt.textContent;b.style.cssText='display:block;width:100%;margin:5px 0;text-align:left';b.onclick=()=>{const v=opt.value;d.close();selectPart(v);};d.append(b);}const close=document.createElement('button');close.type='button';close.textContent='Cerrar';close.onclick=()=>d.close();d.append(close);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();};
+  }
   function setView(view) {
     controls.angle.value = view.angle;
     pitch = Math.min(maxPitch, view.pitch);
@@ -618,7 +622,7 @@ export function setupKitchenModel(container) {
       inspect.replaceChildren(new Option('Vista completa', ''), ...options.map(name => new Option(name, name)));
       partNames = options;
     }
-    if (inspect) inspect.value = selected;
+    if (inspect && inspect.value !== selected && document.activeElement !== inspect) inspect.value = selected;
     const target = pieces.get(selected);
     const bounds = points => ({
       left: Math.min(...points.map(p => p[0])), right: Math.max(...points.map(p => p[0])),
