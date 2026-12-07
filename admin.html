@@ -75,7 +75,7 @@ input[type="color"]{height:42px;padding:4px}
 .material-manager button{width:auto}
 .material-manager p{margin:8px 0}
 .material-manager p:empty{display:none}
-</style><header><a href="./">← Villa Madera</a></header><main><h1>Administración</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><p id="ownerOnly" hidden>Esta cuenta no tiene acceso a la administración de Villa Madera.</p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design">Diseñador de página</button><button type="button" data-tab="catalog">Productos y catálogo</button><button type="button" data-tab="inventory">Inventario de materia prima</button><button type="button" data-tab="orders">Pedidos</button><button type="button" data-tab="sketch">Diseñador 3D</button><button type="button" data-tab="backups">Copias de seguridad</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="overview" hidden><h2>Resumen empresarial</h2><div data-business-content></div></section><section class="panel" id="media" hidden><h2>Biblioteca multimedia</h2><div data-business-content></div></section><section class="panel" id="catalog" hidden><h2>Productos y catálogo</h2><div data-business-content></div></section><section class="panel" id="inventory" hidden><h2>Inventario de materia prima</h2><div data-business-content></div></section><section class="panel" id="finance" hidden><h2>Contabilidad</h2><div data-business-content></div></section><section class="panel" id="costs" hidden><h2>Costos y ganancias</h2><div data-business-content></div></section><section class="panel" id="customers" hidden><h2>Clientes</h2><div data-business-content></div></section><section class="panel" id="quotes" hidden><h2>Cotizaciones y facturas</h2><div data-business-content></div></section><section class="panel" id="agenda" hidden><h2>Agenda de instalaciones</h2><div data-business-content></div></section><section class="panel" id="employees" hidden><h2>Empleados y permisos</h2><div data-business-content></div></section><section class="panel" id="backups" hidden><h2>Copias de seguridad</h2><div data-business-content></div></section><section class="panel" id="design" hidden><div class="design-heading"><h2>Editor visual</h2><button id="newProduct" type="button">Nueva ficha</button></div><p id="catalogAction" role="status"></p>
+</style><header><a href="./">← Villa Madera</a></header><main><h1>Administración</h1><p id="msg" role="status"></p><p id="adminLoading" role="status">Verificando sesión…</p><section id="login" hidden><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><p id="ownerOnly" hidden>Esta cuenta no tiene acceso a la administración de Villa Madera.</p><section class="panel" id="accountForms" hidden><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design">Diseñador de página</button><button type="button" data-tab="catalog">Productos y catálogo</button><button type="button" data-tab="inventory">Inventario de materia prima</button><button type="button" data-tab="orders">Pedidos</button><button type="button" data-tab="sketch">Planos 2D y vista 3D</button><button type="button" data-tab="backups">Copias de seguridad</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="overview" hidden><h2>Resumen empresarial</h2><div data-business-content></div></section><section class="panel" id="media" hidden><h2>Biblioteca multimedia</h2><div data-business-content></div></section><section class="panel" id="catalog" hidden><h2>Productos y catálogo</h2><div data-business-content></div></section><section class="panel" id="inventory" hidden><h2>Inventario de materia prima</h2><div data-business-content></div></section><section class="panel" id="finance" hidden><h2>Contabilidad</h2><div data-business-content></div></section><section class="panel" id="costs" hidden><h2>Costos y ganancias</h2><div data-business-content></div></section><section class="panel" id="customers" hidden><h2>Clientes</h2><div data-business-content></div></section><section class="panel" id="quotes" hidden><h2>Cotizaciones y facturas</h2><div data-business-content></div></section><section class="panel" id="agenda" hidden><h2>Agenda de instalaciones</h2><div data-business-content></div></section><section class="panel" id="employees" hidden><h2>Empleados y permisos</h2><div data-business-content></div></section><section class="panel" id="backups" hidden><h2>Copias de seguridad</h2><div data-business-content></div></section><section class="panel" id="design" hidden><div class="design-heading"><h2>Editor visual</h2><button id="newProduct" type="button">Nueva ficha</button></div><p id="catalogAction" role="status"></p>
 <details id="retiredProducts">
   <summary>Fichas retiradas</summary>
   <p id="retiredProductStatus" role="status"></p>
@@ -131,23 +131,8 @@ input[type="color"]{height:42px;padding:4px}
 </form>
 </section>
 <section class="panel" id="sketch" hidden>
-  <h2>Bocetos 3D</h2>
-  <p>Importa un plano para generar una distribución editable o empieza con el modelo de cocina en L. El borrador se guarda en este navegador.</p>
-  <label>Nombre del boceto <input id="sketchTitle" maxlength="120" placeholder="Ej. Cocina para cotizar"></label>
-  <div class="sketch-actions">
-    <button id="sketchImport" type="button" disabled>Importar plano</button>
-    <button id="sketchSave" type="button" disabled>Guardar borrador</button>
-    <button id="sketchDownload" type="button" disabled>Descargar plano</button>
-  </div>
-  <input id="sketchPlan" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" hidden>
-  <p class="sketch-hint">PDF, JPG, PNG o WebP de hasta 20 MB.</p>
-  <p id="sketchStatus" role="status"></p>
-  <figure id="sketchFile" hidden>
-    <img id="sketchImage" alt="Plano de referencia" hidden>
-    <figcaption><a id="sketchReference" target="_blank" rel="noopener"></a></figcaption>
-  </figure>
-  <div id="sketchModel"></div>
-</section>
+<h2>Planos 2D y vista 3D</h2><p>Dibuja la distribución con medidas en centímetros. No requiere IA.</p>
+<div id="manualPlan"></div></section>
 <section class="panel" id="configuration" hidden>
   <h2>Configuración de la cuenta</h2>
 </section>
@@ -307,7 +292,7 @@ input[type="color"]{height:42px;padding:4px}
         </details>
       </section>
 </template>
-<script src="storefront-design.js?v=orders"></script><script type="module">import{setupSketchWorkspace}from'./sketch-workspace.js?v=local28';import{setupOrderTracking}from'./order-tracking.js?v=local28';import{setupKitchenModel}from'./kitchen-model.js?v=local28';import{setupPlanFiles}from'./plan-files.js?v=interpretar';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const authParams = new URLSearchParams(location.hash.slice(1));
+<script src="storefront-design.js?v=orders"></script><script type="module">import{setupManualPlan}from'./manual-plan.js?v=1';import{setupOrderTracking}from'./order-tracking.js?v=local28';import{setupKitchenModel}from'./kitchen-model.js?v=local28';import{setupPlanFiles}from'./plan-files.js?v=interpretar';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const authParams = new URLSearchParams(location.hash.slice(1));
 const expiredRecoveryLink = authParams.get('error_code') === 'otp_expired';
 const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}
 let refreshVersion = 0;
@@ -857,7 +842,7 @@ async function businessPanel(id){
 }
 
 const orderTracking = setupOrderTracking(s);
-const sketchWorkspace = setupSketchWorkspace(s);
+const sketchWorkspace = setupManualPlan(e('manualPlan'));
 function selectTab(id) {
   if (!Array.from(tabs).some(tab=>tab.dataset.tab===id)) id='design';
   for(const removed of ["overview","media","finance","costs","customers","quotes","agenda","employees"]){const panel=e(removed);if(panel)panel.hidden=true;}
