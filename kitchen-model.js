@@ -251,7 +251,7 @@ export function setupKitchenModel(container) {
         const facing = rotate(normal);
         if (project(facing)[2] <= 1e-8) continue;
         const face = points.map(i => corners[i]);
-        faces.push({points: face, color, texture: finishes[material].texture, part});
+        faces.push({points: face, color, texture: finishes[material].texture, part, overhead: y >= upperBottom});
       }
     }
 
@@ -262,12 +262,10 @@ export function setupKitchenModel(container) {
     const upperBottom = Math.max(116, totalHeight - 72);
     box(0, 0, 0, length, 7, depth-5, '#4e3c2e', model.cabinetMaterial, 'Zócalo principal');
     box(length-depth+5, 0, depth-5, depth-5, 7, returnLength-depth+5, '#4e3c2e', model.cabinetMaterial, 'Zócalo de retorno');
-    function cabinet(x, y, z, w, h, d, returned, part) {
+    function cabinet(x, y, z, w, h, d, returned, part, openTop = false) {
       const panel = 2;
-      const pieces = [
-        [x,y,z,w,panel,d], [x,y+h-panel,z,w,panel,d],
-        [x,y+h*0.48,z,w,panel,d]
-      ];
+      const pieces = [[x,y,z,w,panel,d], [x,y+h*0.48,z,w,panel,d]];
+      if (!openTop) pieces.push([x,y+h-panel,z,w,panel,d]);
       if (returned) {
         pieces.push([x+w-panel,y,z,panel,h,d], [x,y,z,w,h,panel], [x,y,z+d-panel,w,h,panel]);
       } else {
@@ -276,17 +274,40 @@ export function setupKitchenModel(container) {
       for (const dimensions of pieces) box(...dimensions, model.cabinetColor, model.cabinetMaterial, part);
     }
 
-    cabinet(0, 7, 0, length, lowerHeight-7, depth, false, 'Gabinete bajo principal');
+    cabinet(0, 7, 0, length, lowerHeight-7, depth, false, 'Gabinete bajo principal', true);
     cabinet(length-depth, 7, depth, depth, lowerHeight-7, returnLength-depth, true, 'Gabinete bajo de retorno');
-    box(0, lowerHeight, 0, length, 4, depth+2, model.counterColor, model.counterMaterial, 'Mesón principal');
-    box(length-depth-2, lowerHeight, depth+2, depth+2, 4, returnLength-depth-2, model.counterColor, model.counterMaterial, 'Mesón de retorno');
+    function surround(x, y, z, width, thickness, depth, opening, color, material, part) {
+      const {left, right, front, back} = opening;
+      box(x, y, z, left-x, thickness, depth, color, material, part);
+      box(right, y, z, x+width-right, thickness, depth, color, material, part);
+      box(left, y, z, right-left, thickness, back-z, color, material, part);
+      box(left, y, front, right-left, thickness, z+depth-front, color, material, part);
+    }
 
-    const sinkWidth = Math.min(52, (length-depth) * 0.58);
-    const sinkX = (length-depth-sinkWidth) * 0.48;
-    box(sinkX, 92, 5, sinkWidth, 1, depth-12, '#a3a9a6', 'steel', 'Lavaplatos');
-    box(sinkX+3, 93, 8, sinkWidth-6, 0.7, depth-18, '#535e60', 'steel', 'Interior del lavaplatos');
-    box(sinkX+sinkWidth/2, 93, 5, 2.2, 22, 2.2, '#b4bbba', 'steel', 'Grifo');
-    box(sinkX+sinkWidth/2, 114, 5, 2.2, 2.2, 12, '#b4bbba', 'steel', 'Salida del grifo');
+    const sinkWidth = Math.min(52, (length-depth)*0.58);
+    const sinkX = (length-depth-sinkWidth)*0.48;
+    const sinkZ = 8;
+    const sinkDepth = depth-15;
+    const sinkCutout = {left:sinkX, right:sinkX+sinkWidth, back:sinkZ, front:sinkZ+sinkDepth};
+    const rim = 1.5;
+    const bowl = {left:sinkCutout.left+rim, right:sinkCutout.right-rim,
+      back:sinkCutout.back+rim, front:sinkCutout.front-rim};
+    const counterTop = lowerHeight+4;
+    const bottom = lowerHeight-11;
+
+    // The slab has a true opening. The basin sits inside it instead of on a second slab.
+    surround(0, lowerHeight, 0, length, 4, depth+2, sinkCutout,
+      model.counterColor, model.counterMaterial, 'Mesón principal');
+    box(length-depth-2, lowerHeight, depth+2, depth+2, 4, returnLength-depth-2,
+      model.counterColor, model.counterMaterial, 'Mesón de retorno');
+
+    surround(sinkX, bottom, sinkZ, sinkWidth, counterTop+0.5-bottom, sinkDepth, bowl,
+      '#a3a9a6', 'steel', 'Lavaplatos');
+    box(bowl.left, bottom, bowl.back, bowl.right-bowl.left, 1, bowl.front-bowl.back,
+      '#535e60', 'steel', 'Interior del lavaplatos');
+    const faucetX = sinkX+sinkWidth/2;
+    box(faucetX, counterTop, 4, 2.2, 22, 2.2, '#b4bbba', 'steel', 'Grifo');
+    box(faucetX, counterTop+21, 6.2, 2.2, 2.2, 12, '#b4bbba', 'steel', 'Salida del grifo');
 
     const cookLength = Math.min(56, returnLength-depth-8);
     const cookZ = (returnLength+depth-cookLength)/2;
@@ -372,7 +393,9 @@ export function setupKitchenModel(container) {
       context.restore();
     }
 
-    surfaces.draw(context, faces.map(face => ({...face, points: face.points.map(point)})), width, height, selected);
+    const inspectingWorktop = /lavaplatos|grifo|mesón|cocción/i.test(selected);
+    const visibleFaces = inspectingWorktop ? faces.filter(face => !face.overhead) : faces;
+    surfaces.draw(context, visibleFaces.map(face => ({...face, points: face.points.map(point)})), width, height, selected);
     if (detail && sample && detailText) {
       detail.hidden = !target;
       if (target) {
