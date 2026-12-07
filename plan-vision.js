@@ -47,11 +47,11 @@ async function localPlan(file,model,active,report){
 export async function applyPlanVision(client, file, model, active, report, localOnly=false) {
   if (!active()) return;
   if(localOnly){report('Analizando archivo localmente…');try{if(!await localPlan(file,model,active,report)&&active())report('Análisis local finalizado sin contornos confirmados. Si es un dibujo en perspectiva, usa análisis IA.');}catch(e){if(active())report('Error de análisis local: '+String(e?.message||e).slice(0,180));}return;}
-  report('Interpretando el plano para crear el boceto 3D…');
+  report('IA espacial: identificando paredes, perspectiva y mobiliario. Puede tardar hasta 95 segundos…');
   try {
     const body = new FormData();
     body.set('file', file);
-    const {data, error} = await Promise.race([client.functions.invoke('interpret-plan', {body}),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Tiempo de espera de IA agotado')),25000))]);
+    const {data, error} = await Promise.race([client.functions.invoke('interpret-plan', {body}),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Tiempo de espera de IA agotado')),95000))]);
     if (!active()) return;
     if (error) {
       const result = await error.context?.json?.().catch(() => null);
