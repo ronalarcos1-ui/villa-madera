@@ -51,7 +51,7 @@ button:disabled{opacity:.55;cursor:default}
   <nav aria-label="Tienda">
     <div class="store-logo"><img id="logo" hidden alt=""></div>
     <div class="store-brand"><strong id="brand">Villa Madera</strong><span class="store-subtitle">Ebanistería</span></div>
-    <div class="nav-actions"><a href="admin.html?inicio=diseno">Administración</a><button id="openCart" type="button">Carrito (0)</button></div>
+    <div class="nav-actions"><button id="openCart" type="button">Carrito (0)</button></div>
   </nav>
 </header>
 <main><section id="heroSection"><img id="cover" hidden alt=""><h1 id="heroTitle">Muebles que transforman tus espacios</h1><p id="heroText">Diseño y fabricación a medida para hogares y negocios.</p></section><section id="catalogSection"><h2 id="catalogTitle">Explora nuestro catálogo</h2><div class="catalog-filters">
@@ -346,7 +346,6 @@ for (const id of ['logo', 'cover']) {
 }
 
 if (embeddedPreview) {
-  document.querySelector('header a').hidden = true;
   document.addEventListener('click', event => {
     if (event.target.closest('a')) event.preventDefault();
   });
