@@ -1,6 +1,6 @@
-import {applyPlanVision} from './plan-vision.js?v=local7';
+import {applyPlanVision} from './plan-vision.js?v=local8';
 import {maxPlanSize, planTypes, planExtension, makePlanPackage} from './plan-package.js';
-import {setupKitchenModel} from './kitchen-model.js?v=local7';
+import {setupKitchenModel} from './kitchen-model.js?v=local8';
 
 const storeName = 'drafts';
 
@@ -122,6 +122,27 @@ export function setupSketchWorkspace(client) {
 
   const retry=document.createElement('button');retry.type='button';retry.textContent='Analizar plano localmente';importButton.after(retry);
   retry.onclick=async()=>{if(!account||!plan){status.textContent='Importa primero un plano.';return;}const imported=plan;const active=()=>!!account&&plan===imported;retry.disabled=true;importButton.disabled=true;try{await applyPlanVision(client,new File([imported.blob],imported.name,{type:imported.blob.type}),model,active,message=>{if(active())status.textContent=message;},true);}finally{retry.disabled=false;importButton.disabled=!account;}};
+  const sample=document.createElement('button');sample.type='button';sample.textContent='Prueba de reconstrucción · boceto en L';retry.after(sample);
+  sample.onclick=()=>{if(!account||loading||retry.disabled)return;if(!confirm('Reemplazar el modelo de trabajo por la reconstrucción de referencia del boceto en L? El borrador guardado no cambia hasta pulsar Guardar.'))return;
+    const m=(type,x,z,y,width,depth,height)=>({type,x,z,y,width,depth,height});
+    const modules=[
+      m('appliance',0,225,0,65,70,185),
+      m('drawers',0,165,0,60,60,85),
+      m('base',0,95,0,60,70,88),
+      m('sink',5,105,88,48,48,3),
+      m('base',0,0,0,60,95,88),
+      m('base',60,0,0,65,60,88),
+      m('oven',125,0,0,65,60,88),
+      m('glasscabinet',0,225,190,34,70,55),
+      m('upper',0,155,145,34,70,100),
+      m('upper',0,85,175,34,70,70),
+      m('upper',0,0,145,34,85,100),
+      m('shelves',38,0,145,48,32,95),
+      m('microwave',86,0,155,60,35,42),
+      m('upper',86,0,197,104,35,48)
+    ];
+    if(model.applyLayout(modules,true))status.textContent='Reconstrucción de referencia manual del boceto en L. Medidas estimadas; no es un resultado de reconocimiento automático.';
+  };
   importButton.addEventListener('click', () => input.click());
   input.addEventListener('change', async () => {
     const file = input.files[0];
