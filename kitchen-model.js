@@ -38,6 +38,7 @@ function normalizeModules(value) {
   return value.slice(0,64).filter(item => item && Object.hasOwn(moduleTypes, item.type) &&
     Object.keys(moduleLimits).every(key => Number.isFinite(item[key]))).map(item => ({
       type:item.type,
+      front:['+x','-x','+z','-z'].includes(item.front)?item.front:(item.width>=item.depth?'+z':'+x'),
       ...Object.fromEntries(Object.entries(moduleLimits).map(([key,[min,max]]) =>
         [key, Math.min(max, Math.max(min, item[key]))]))
     }));
@@ -490,6 +491,8 @@ export function setupKitchenModel(container) {
     if (layoutModules.length) {
       for (const [index, item] of layoutModules.entries()) {
         const {x,y,z,width,height,depth,type} = item;
+        const front=item.front||(width>=depth?'+z':'+x');const frontZ=front.endsWith('z');const span=frontZ?width:depth;
+        const frontPanel=(u,v,a,b,color,material,t=1.5,offset=0.15)=>{if(a<=0||b<=0)return;const pos=front[0]==='+';if(frontZ)box(x+u,y+v,pos?z+depth+offset:z-t-offset,a,b,t,color,material,name);else box(pos?x+width+offset:x-t-offset,y+v,z+u,t,b,a,color,material,name);};
         const name = moduleTypes[type] + ' ' + (index+1);
         moduleNames.set(name, index);
         if(['wall','door','window'].includes(type)) {
@@ -498,12 +501,11 @@ export function setupKitchenModel(container) {
           continue;
         }
         if(['drawers','shelves','glasscabinet','oven','microwave'].includes(type)) {
-          const mat=model.cabinetMaterial,col=model.cabinetColor,t=Math.min(2,width/5,depth/5,height/5),frontZ=width>=depth;
-          const face=(u,v,a,b,color,material)=>frontZ?box(x+u,y+v,z+depth+0.15,a,b,t,color,material,name):box(x+width+0.15,y+v,z+u,t,b,a,color,material,name);
-          const span=frontZ?width:depth;
+          const mat=model.cabinetMaterial,col=model.cabinetColor,t=Math.min(2,width/5,depth/5,height/5);
+          const face=(u,v,a,b,color,material)=>frontPanel(u,v,a,b,color,material,t);
           if(type==='oven'||type==='microwave'){box(x,y,z,width,height,depth,'#a6a8a8','steel',name);face(span*.08,height*.12,span*.84,height*.58,'#24282b','glass');face(span*.18,height*.76,span*.64,t,'#d0d0d0','steel');if(type==='oven')box(x,y+height,z,width,2,depth,'#24282b','glass',name);continue;}
-          box(x,y,z,t,height,depth,col,mat,name);box(x+width-t,y,z,t,height,depth,col,mat,name);box(x,y,z,width,t,depth,col,mat,name);box(x,y+height-t,z,width,t,depth,col,mat,name);
-          if(type==='drawers'){for(let i=0;i<3;i++){face(1,i*height/3+1,span-2,height/3-2,col,mat);face(span*.35,i*height/3+height/4,span*.3,t,'#a9a9a9','steel');}}else{for(let i=1;i<3;i++)box(x,y+i*height/3,z,width,t,depth,col,mat,name);if(type==='glasscabinet'){face(2,2,span-4,height-4,'#a8d5df','glass');if(frontZ)box(x+span/2-t/2,y+2,z+depth+t+0.3,t,height-4,t,col,mat,name);else box(x+width+t+0.3,y+2,z+span/2-t/2,t,height-4,t,col,mat,name);}}
+          if(frontZ){box(x,y,z,t,height,depth,col,mat,name);box(x+width-t,y,z,t,height,depth,col,mat,name);}else{box(x,y,z,width,height,t,col,mat,name);box(x,y,z+depth-t,width,height,t,col,mat,name);}box(x,y,z,width,t,depth,col,mat,name);box(x,y+height-t,z,width,t,depth,col,mat,name);
+          if(type==='drawers'){for(let i=0;i<3;i++){face(1,i*height/3+1,span-2,height/3-2,col,mat);face(span*.35,i*height/3+height/4,span*.3,t,'#a9a9a9','steel');}}else{for(let i=1;i<3;i++)box(x,y+i*height/3,z,width,t,depth,col,mat,name);if(type==='glasscabinet'){face(2,2,span-4,height-4,'#a8d5df','glass');frontPanel(span/2-t/2,2,t,height-4,col,mat,t,t+0.3);}}
           continue;
         }
         const fixture = {sink:'steel', cooktop:'glass', appliance:'steel'}[type];
@@ -515,6 +517,7 @@ export function setupKitchenModel(container) {
         const top = type !== 'upper';
         const bodyHeight = top ? Math.max(1,height-3) : height;
         box(x,y,z,width,bodyHeight,depth,model.cabinetColor,model.cabinetMaterial,name);
+        if(['base','upper','island'].includes(type)&&span>12&&bodyHeight>12){const n=Math.max(1,Math.min(8,Math.round(span/45)));for(let j=0;j<n;j++){const w=span/n;frontPanel(j*w+0.6,1,w-1.2,bodyHeight-2,model.cabinetColor,model.cabinetMaterial);frontPanel(j*w+w*.3,bodyHeight*.78,w*.4,1.8,'#a5a5a5','steel',1,1.9);}}
         if (top && height > 3) {
           const counter = 'Mesón · ' + name;
           moduleNames.set(counter,index);
