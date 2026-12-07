@@ -3,6 +3,8 @@
     heroTitle: 'Muebles que transforman tus espacios',
     heroText: 'Diseño y fabricación a medida para hogares y negocios.',
     catalogTitle: 'Explora nuestro catálogo',
+    orderInstructions: 'Agrega los muebles al carrito y envíanos la lista para cotizar. Si buscas un mueble a medida, incluye las dimensiones y el acabado que tienes en mente.',
+    deliveryInfo: 'Indícanos tu municipio o barrio para confirmar cobertura, costo de entrega y plazo.',
     font: 'system',
     catalogFirst: false
   };
@@ -27,9 +29,10 @@
     document.querySelector('header').style.backgroundColor =
       /^#[0-9a-f]{6}$/i.test(settings.color) ? settings.color : '';
     document.body.style.fontFamily = Object.hasOwn(fonts, design.font) ? fonts[design.font] : fonts.system;
-    for (const key of ['heroTitle', 'heroText', 'catalogTitle']) {
+    for (const key of ['heroTitle', 'heroText', 'catalogTitle', 'orderInstructions', 'deliveryInfo']) {
       byId(key).textContent = typeof design[key] === 'string' ? design[key] : defaults[key];
     }
+    byId('deliveryInfo').parentElement.hidden = !byId('deliveryInfo').textContent.trim();
     for (const id of ['logo', 'cover']) {
       const img = byId(id);
       const url = httpsImage(settings[id]);

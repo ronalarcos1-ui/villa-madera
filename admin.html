@@ -16,12 +16,16 @@ input[type="color"]{height:42px;padding:4px}
 #saveStatus{min-height:1.4em}
 @media(max-width:650px){main{padding:14px}#previewFrame{height:300px}}
 
-#productDialog{box-sizing:border-box;width:min(580px,calc(100% - 24px));max-height:calc(100% - 24px);border:0;border-radius:14px;padding:20px;color:#583b27}
-#productDialog::backdrop{background:#20160f80}
-#productFields{border:0;padding:0;margin:0;min-width:0}
+#productDialog,#orderDialog{box-sizing:border-box;width:min(580px,calc(100% - 24px));max-height:calc(100% - 24px);border:0;border-radius:14px;padding:20px;color:#583b27}
+#productDialog::backdrop,#orderDialog::backdrop{background:#20160f80}
+#productFields,#orderFields{border:0;padding:0;margin:0;min-width:0}
 #productPhoto{display:block;width:100%;max-height:200px;object-fit:contain;border-radius:8px;margin-top:10px}
 #productDialog button:disabled{opacity:.65;cursor:default}
-</style><header><a href="./">← Villa Madera</a></header><main><h1>Mi cuenta</h1><p id="msg" role="status"></p><section id="login"><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><section class="panel" id="accountForms"><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><h2>Editor visual</h2><figure id="preview">
+#orderList{padding:0;list-style:none}
+#orderList li{padding:12px 0;border-bottom:1px solid #ddd4c4;overflow-wrap:anywhere}
+#orderList p{margin:6px 0;white-space:pre-line}
+#orderList button{width:auto}
+</style><header><a href="./">← Villa Madera</a></header><main><h1>Mi cuenta</h1><p id="msg" role="status"></p><section id="login"><form id="credentials"><label>Correo<input id="email" type="email" required autocomplete="email"></label><label>Contraseña<input id="password" type="password" minlength="8" required autocomplete="current-password"></label><button>Iniciar sesión</button><button type="button" id="register">Crear cuenta</button><button type="button" id="forgot">Recuperar contraseña</button></form></section><section id="account" hidden><p id="who"></p><section class="panel" id="accountForms"><form id="change"><label>Nuevo correo<input id="newemail" type="email" required></label><button>Cambiar correo</button></form><form id="pass"><label>Nueva contraseña<input id="newpass" type="password" minlength="8" required autocomplete="new-password"></label><button>Guardar contraseña</button></form></section><section id="owner" hidden><nav aria-label="Administración"><button type="button" data-tab="design" aria-current="true">Diseñar página</button><button type="button" data-tab="configuration">Configuración</button><button type="button" data-tab="orders">Cotizaciones y pedidos</button><button type="button" data-tab="property">Propiedad</button><a href="./">Ver tienda</a></nav><div><section class="panel" id="design"><h2>Editor visual</h2><figure id="preview">
   <iframe id="previewFrame" title="Vista previa de Villa Madera"></iframe>
   <figcaption>Vista previa de la tienda. Usa «Editar producto» en el cuadro que quieras cambiar.</figcaption>
 </figure>
@@ -42,6 +46,10 @@ input[type="color"]{height:42px;padding:4px}
     <details><summary>Organizar secciones</summary>
       <label>Primera sección<select id="sectionOrder"><option value="hero">Portada</option><option value="catalog">Catálogo</option></select></label>
     </details>
+    <details><summary>Pedidos y entregas</summary>
+      <label>Cómo hacer un pedido<textarea id="orderInstructions" rows="4" maxlength="1000" required></textarea></label>
+      <label>Zonas, costos y plazos de entrega<textarea id="deliveryInfo" rows="4" maxlength="1000"></textarea></label>
+    </details>
     <details><summary>Configurar WhatsApp</summary><label>Número internacional (sin +)<input id="wa" inputmode="numeric" pattern="[0-9]{8,15}" placeholder="573000000000"></label></details>
     <button id="publish">Guardar y publicar</button>
   </fieldset>
@@ -50,6 +58,18 @@ input[type="color"]{height:42px;padding:4px}
 </section>
 <section class="panel" id="configuration" hidden>
   <h2>Configuración de la cuenta</h2>
+</section>
+<section class="panel" id="orders" hidden>
+  <h2>Cotizaciones y pedidos</h2>
+  <p>Registra aquí las solicitudes que recibas por Instagram o WhatsApp.</p>
+  <button type="button" id="newOrder">Registrar cotización o pedido</button>
+  <label>Filtrar por estado<select id="orderFilter">
+    <option value="">Todos</option><option value="quote">Cotización</option><option value="confirmed">Confirmado</option>
+    <option value="production">En fabricación</option><option value="delivered">Entregado</option><option value="cancelled">Cancelado</option>
+  </select></label>
+  <p id="orderListStatus" role="status"></p>
+  <ul id="orderList"></ul>
+  <button type="button" id="moreOrders" hidden>Cargar más</button>
 </section>
 <section class="panel" id="property" hidden><form id="transfer"><h2>Transferir propiedad</h2><p>La otra cuenta debe estar registrada y verificada. Perderás tus permisos administrativos.</p><label>Correo del nuevo dueño<input id="target" type="email" required></label><button>Transferir propiedad</button></form></section></div></section><button id="logout">Cerrar sesión</button></section></main>
 <dialog id="productDialog" aria-labelledby="productHeading">
@@ -60,6 +80,10 @@ input[type="color"]{height:42px;padding:4px}
       <label>Nombre<input id="productName" required></label>
       <label>Categoría<input id="productCategory" required></label>
       <label>Descripción del producto<textarea id="productDescription" rows="4"></textarea></label>
+      <label>Medidas<input id="productDimensions" placeholder="Ej. 120 × 60 × 75 cm"></label>
+      <label>Materiales<input id="productMaterials"></label>
+      <label>Acabados y colores<input id="productColors"></label>
+      <label>Unidades disponibles (opcional)<input id="productStock" type="number" min="0" max="2147483647" step="1"></label>
       <label>Precio en pesos colombianos (opcional)<input id="productPrice" type="number" min="0" step="any"></label>
       <img id="productPhoto" hidden alt="Vista previa de la foto del producto">
       <label>Subir foto desde tu dispositivo<input id="productFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
@@ -69,7 +93,26 @@ input[type="color"]{height:42px;padding:4px}
     <button id="closeProduct" type="button">Cerrar</button>
   </form>
 </dialog>
-<script src="storefront-design.js"></script><script type="module">import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}async function refresh(){const r=await s.auth.getUser();const u=r.data.user;e('login').hidden=!!u;e('account').hidden=!u;e('owner').hidden=true;e('owner').before(e('accountForms'));e('designFields').disabled=true;if(!u)return;e('who').textContent=u.email;if(recovery)return;const a=await run(()=>s.rpc('vm_claim_owner'));if(a?.data===true){e('owner').hidden=false;const r=await run(()=>s.from('settings').select('*').eq('id',1).single());if(r?.data) loadDesign(r.data); else e('saveStatus').textContent='No se pudo cargar el diseño. Vuelve a iniciar sesión.'}}e('credentials').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.signInWithPassword({email:e('email').value,password:e('password').value}))){say('Sesión iniciada');await refresh()}};e('register').onclick=async()=>{if(!e('credentials').reportValidity())return;if(await run(()=>s.auth.signUp({email:e('email').value,password:e('password').value,options:{emailRedirectTo:redirect}}))){say('Revisa tu correo para verificar la cuenta');await refresh()}};e('forgot').onclick=async()=>{if(!e('email').reportValidity()||!e('email').value)return;if(await run(()=>s.auth.resetPasswordForEmail(e('email').value,{redirectTo:redirect})))say('Revisa tu correo para recuperar la contraseña')};e('change').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({email:e('newemail').value},{emailRedirectTo:redirect})))say('Confirma el cambio desde tu correo')};e('pass').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({password:e('newpass').value}))){recovery=false;say('Contraseña actualizada');await refresh()}};e('transfer').onsubmit=async ev=>{ev.preventDefault();if(!confirm('¿Transferir la propiedad y perder tus permisos?'))return;if(await run(()=>s.rpc('vm_transfer_owner',{new_email:e('target').value}))){say('Propiedad transferida');await refresh()}};e('logout').onclick=async()=>{await run(()=>s.auth.signOut());await refresh()};
+<dialog id="orderDialog" aria-labelledby="orderDialogTitle">
+  <h2 id="orderDialogTitle">Cotización o pedido</h2>
+  <p id="orderStatus" role="status"></p>
+  <form id="orderForm">
+    <fieldset id="orderFields">
+      <label>Cliente<input name="customer" required maxlength="140"></label>
+      <label>Contacto (opcional)<input name="contact" maxlength="140"></label>
+      <label>Muebles y detalles<textarea name="details" required rows="4" maxlength="3000"></textarea></label>
+      <label>Estado<select name="status">
+        <option value="quote">Cotización</option><option value="confirmed">Confirmado</option>
+        <option value="production">En fabricación</option><option value="delivered">Entregado</option><option value="cancelled">Cancelado</option>
+      </select></label>
+      <label>Total acordado en COP (opcional)<input name="total" type="number" min="0" max="999999999999.99" step="0.01"></label>
+      <label>Anticipos y pagos recibidos en COP<input name="paid" type="number" min="0" max="999999999999.99" step="0.01" value="0" required></label>
+      <button>Guardar registro</button>
+    </fieldset>
+    <button id="closeOrder" type="button">Cerrar</button>
+  </form>
+</dialog>
+<script src="storefront-design.js?v=orders"></script><script type="module">import{setupOrderTracking}from'./order-tracking.js';import{createClient}from'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';const s=createClient('https://yasxtbcaqzxakcrtnudh.supabase.co','sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i');const e=id=>document.getElementById(id),say=t=>e('msg').textContent=t,redirect=location.origin+location.pathname;let recovery=false;async function run(fn){try{const r=await fn();if(r?.error)throw r.error;return r}catch(x){say(x.message||'Error de conexión');return null}}async function refresh(){const r=await s.auth.getUser();const u=r.data.user;e('login').hidden=!!u;e('account').hidden=!u;e('owner').hidden=true;e('owner').before(e('accountForms'));e('designFields').disabled=true;if(!u){orderTracking.clear();return}e('who').textContent=u.email;if(recovery)return;const a=await run(()=>s.rpc('vm_claim_owner'));if(a?.data===true){e('owner').hidden=false;const r=await run(()=>s.from('settings').select('*').eq('id',1).single());if(r?.data) loadDesign(r.data); else e('saveStatus').textContent='No se pudo cargar el diseño. Vuelve a iniciar sesión.'}else orderTracking.clear()}e('credentials').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.signInWithPassword({email:e('email').value,password:e('password').value}))){say('Sesión iniciada');await refresh()}};e('register').onclick=async()=>{if(!e('credentials').reportValidity())return;if(await run(()=>s.auth.signUp({email:e('email').value,password:e('password').value,options:{emailRedirectTo:redirect}}))){say('Revisa tu correo para verificar la cuenta');await refresh()}};e('forgot').onclick=async()=>{if(!e('email').reportValidity()||!e('email').value)return;if(await run(()=>s.auth.resetPasswordForEmail(e('email').value,{redirectTo:redirect})))say('Revisa tu correo para recuperar la contraseña')};e('change').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({email:e('newemail').value},{emailRedirectTo:redirect})))say('Confirma el cambio desde tu correo')};e('pass').onsubmit=async ev=>{ev.preventDefault();if(await run(()=>s.auth.updateUser({password:e('newpass').value}))){recovery=false;say('Contraseña actualizada');await refresh()}};e('transfer').onsubmit=async ev=>{ev.preventDefault();if(!confirm('¿Transferir la propiedad y perder tus permisos?'))return;if(await run(()=>s.rpc('vm_transfer_owner',{new_email:e('target').value}))){say('Propiedad transferida');await refresh()}};e('logout').onclick=async()=>{await run(()=>s.auth.signOut());await refresh()};
 const {defaults, httpsImage} = storefrontDesign;
 const frame = e('previewFrame');
 let savedDesign = {};
@@ -86,6 +129,8 @@ function collectDesign() {
       heroTitle: e('heroTitle').value.trim(),
       heroText: e('heroText').value.trim(),
       catalogTitle: e('catalogTitle').value.trim(),
+      orderInstructions: e('orderInstructions').value.trim(),
+      deliveryInfo: e('deliveryInfo').value.trim(),
       font: e('font').value,
       catalogFirst: e('sectionOrder').value === 'catalog'
     }
@@ -98,7 +143,7 @@ function preview() {
 
 function loadDesign(settings) {
   savedDesign = settings.design || {};
-  for (const key of ['heroTitle', 'heroText', 'catalogTitle', 'font']) {
+  for (const key of ['heroTitle', 'heroText', 'catalogTitle', 'orderInstructions', 'deliveryInfo', 'font']) {
     e(key).value = savedDesign[key] ?? defaults[key];
   }
   if (!e('font').value) e('font').value = defaults.font;
@@ -123,8 +168,8 @@ for (const input of e('settings').querySelectorAll('input, textarea, select')) {
 e('settings').onsubmit = async event => {
   event.preventDefault();
   const changes = collectDesign();
-  if (!changes.title || !changes.design.heroTitle || !changes.design.catalogTitle) {
-    e('saveStatus').textContent = 'Escribe el nombre comercial y los títulos de la portada y el catálogo.';
+  if (!changes.title || !changes.design.heroTitle || !changes.design.catalogTitle || !changes.design.orderInstructions) {
+    e('saveStatus').textContent = 'Completa el nombre comercial, los títulos y las instrucciones para hacer pedidos.';
     return;
   }
   e('designFields').disabled = true;
@@ -144,7 +189,7 @@ e('settings').onsubmit = async event => {
 const productDialog = e('productDialog');
 const productStatus = e('productStatus');
 const productFields = e('productFields');
-const productColumns = 'id,name,category,description,price,image';
+const productColumns = 'id,name,category,description,price,image,dimensions,materials,colors,stock_quantity';
 const photoTypes = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'};
 const photos = s.storage.from('villa-product-photos');
 let productId = null;
@@ -192,6 +237,10 @@ async function openProduct(id) {
     e('productCategory').value = data.category;
     e('productDescription').value = data.description ?? '';
     e('productPrice').value = data.price ?? '';
+    e('productDimensions').value = data.dimensions ?? '';
+    e('productMaterials').value = data.materials ?? '';
+    e('productColors').value = data.colors ?? '';
+    e('productStock').value = data.stock_quantity ?? '';
     originalImage = data.image ?? '';
     e('productImage').value = originalImage;
     updatePhotoPreview();
@@ -233,6 +282,10 @@ e('productForm').onsubmit = async event => {
   const changes = {
     name, category, image: image || (imageInput === originalImage ? originalImage : null) || null,
     description: e('productDescription').value.trim(),
+    dimensions: e('productDimensions').value.trim() || null,
+    materials: e('productMaterials').value.trim() || null,
+    colors: e('productColors').value.trim() || null,
+    stock_quantity: e('productStock').value === '' ? null : e('productStock').valueAsNumber,
     price: e('productPrice').valueAsNumber
   };
   if (Number.isNaN(changes.price)) changes.price = null;
@@ -270,8 +323,10 @@ e('productForm').onsubmit = async event => {
 };
 
 const tabs = document.querySelectorAll('[data-tab]');
+const orderTracking = setupOrderTracking(s);
 for (const tab of tabs) {
   tab.onclick = () => {
+    if (tab.dataset.tab === 'orders') orderTracking.load();
     for (const item of tabs) {
       const selected = item === tab;
       e(item.dataset.tab).hidden = !selected;

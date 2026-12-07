@@ -28,13 +28,26 @@ footer{padding-bottom:76px}
 .cart-quantity{margin-top:8px}
 .cart-quantity button{min-width:44px}
 button:disabled{opacity:.55;cursor:default}
+
+#orderGuide{background:#fff;padding:20px;border-radius:12px;margin:24px 0}
+#orderGuide h2{margin-top:0}
+#orderGuide p{white-space:pre-line;overflow-wrap:anywhere}
+#orderGuide h3{margin-bottom:4px}
+#orderGuide a{display:inline-block;margin-top:8px}
 </style><header><nav><strong id="brand">VILLA MADERA · EBANISTERÍA</strong><div class="nav-actions"><a href="admin.html">Administración</a><button id="openCart" type="button">Carrito (0)</button></div></nav></header><main><section id="heroSection"><img id="logo" hidden alt="Logo Villa Madera"><img id="cover" hidden alt=""><h1 id="heroTitle">Muebles que transforman tus espacios</h1><p id="heroText">Diseño y fabricación a medida para hogares y negocios.</p></section><section id="catalogSection"><h2 id="catalogTitle">Explora nuestro catálogo</h2><div class="catalog-filters">
 <label>Buscar muebles<input id="search" type="search" placeholder="Nombre, categoría o descripción" disabled></label>
 <label>Categoría<select id="category" disabled><option value="">Todas las categorías</option></select></label>
 </div>
 <p id="status" role="status">Cargando catálogo…</p>
 <button id="retry" type="button" hidden>Reintentar</button>
-<div id="catalog"></div></section></main><footer><a id="instagram" href="https://www.instagram.com/villamaderarh/">Instagram · Villa Madera</a></footer>
+<div id="catalog"></div></section>
+<section id="orderGuide" aria-labelledby="orderGuideHeading">
+  <h2 id="orderGuideHeading">Cómo hacer un pedido</h2>
+  <p id="orderInstructions">Agrega los muebles al carrito y envíanos la lista para cotizar. Si buscas un mueble a medida, incluye las dimensiones y el acabado que tienes en mente.</p>
+  <div><h3>Entregas</h3><p id="deliveryInfo">Indícanos tu municipio o barrio para confirmar cobertura, costo de entrega y plazo.</p></div>
+  <a id="orderContact" class="quote" href="https://www.instagram.com/villamaderarh/">Consultar por Instagram</a>
+</section>
+</main><footer><a id="instagram" href="https://www.instagram.com/villamaderarh/">Instagram · Villa Madera</a></footer>
 <a id="contact" class="quote" hidden>WhatsApp</a>
 <dialog id="cartDialog" aria-labelledby="cartTitle">
   <div class="cart-heading">
@@ -50,7 +63,7 @@ button:disabled{opacity:.55;cursor:default}
   </div>
 </dialog>
 <p id="cartNotice" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
-<script src="storefront-design.js"></script><script>const base='https://yasxtbcaqzxakcrtnudh.supabase.co/rest/v1/',key='sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i';
+<script src="storefront-design.js?v=orders"></script><script>const base='https://yasxtbcaqzxakcrtnudh.supabase.co/rest/v1/',key='sb_publishable_0lE8Mz67bIdHZsbCvOXcXg_mInPHK0i';
 
 let products = [], settings = {}, catalogReady = false;
 const el = id => document.getElementById(id);
@@ -79,8 +92,15 @@ function productCard(product) {
   const hasPrice = product.price != null && String(product.price).trim() !== '' &&
     Number.isFinite(Number(product.price));
   const price = hasPrice ? money.format(Number(product.price)) : 'Precio a cotizar';
+  const availability = Number.isInteger(product.stock_quantity)
+    ? product.stock_quantity > 0 ? 'Unidades disponibles: ' + product.stock_quantity : 'Consulta disponibilidad'
+    : '';
   for (const [tag, value] of [
-    ['h3', name], ['p', categoryOf(product)], ['p', product.description], ['p', price]
+    ['h3', name], ['p', categoryOf(product)], ['p', product.description],
+    ['p', product.dimensions && 'Medidas: ' + product.dimensions],
+    ['p', product.materials && 'Materiales: ' + product.materials],
+    ['p', product.colors && 'Acabados y colores: ' + product.colors],
+    ['p', availability], ['p', price]
   ]) {
     if (!value) continue;
     const item = document.createElement(tag);
@@ -227,6 +247,8 @@ function renderCart() {
   contact.href = contactLink || el('instagram').href;
   contact.textContent = contactLink ? 'WhatsApp' : 'Contactar por Instagram';
   contact.hidden = false;
+  el('orderContact').href = contact.href;
+  el('orderContact').textContent = contactLink ? 'Consultar por WhatsApp' : 'Consultar por Instagram';
 }
 
 el('openCart').addEventListener('click', () => {
@@ -248,7 +270,7 @@ function render() {
   const category = el('category').value;
   const words = normalize(el('search').value).trim().split(/\s+/).filter(Boolean);
   const matches = products.filter(product => {
-    const searchable = normalize([product.name, product.category, product.description].join(' '));
+    const searchable = normalize([product.name, product.category, product.description, product.materials, product.colors, product.dimensions].join(' '));
     return (!category || categoryOf(product) === category) && words.every(word => searchable.includes(word));
   });
   el('catalog').replaceChildren(...matches.map(productCard));
