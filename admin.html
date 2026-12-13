@@ -124,7 +124,7 @@ input[type="color"]{height:42px;padding:4px}
       <label>Cómo hacer un pedido<textarea id="orderInstructions" rows="4" maxlength="1000" required></textarea></label>
       <label>Zonas, costos y plazos de entrega<textarea id="deliveryInfo" rows="4" maxlength="1000"></textarea></label>
     </details>
-    <details><summary>Configurar WhatsApp</summary><label>Número internacional (sin +)<input id="wa" inputmode="numeric" pattern="[0-9]{8,15}" placeholder="573000000000"></label></details>
+    <details><summary>Configurar WhatsApp</summary><label>Número internacional (sin +)<input id="wa" inputmode="numeric" pattern="[0-9]{8,15}" placeholder="573000000000"></label></details><details><summary>Configurar redes sociales</summary><label>Enlace de Instagram<input id="socialInstagram" type="url" placeholder="https://www.instagram.com/villamaderarh/"></label><label>Enlace de TikTok<input id="socialTikTok" type="url" placeholder="https://www.tiktok.com/@usuario"></label><p>Pega los enlaces completos de tus perfiles y pulsa Guardar y publicar.</p></details>
     <button id="publish">Guardar y publicar</button>
   </fieldset>
   <p id="saveStatus" role="status"></p>
@@ -375,6 +375,8 @@ function collectDesign() {
     whatsapp: e('wa').value,
     design: {
       ...savedDesign,
+      instagram: e('socialInstagram').value.trim(),
+      tiktok: e('socialTikTok').value.trim(),
       heroTitle: e('heroTitle').value.trim(),
       heroText: e('heroText').value.trim(),
       catalogTitle: e('catalogTitle').value.trim(),
@@ -403,8 +405,10 @@ function loadDesign(settings) {
   e('cover').value = settings.cover || '';
   for (const picker of Object.values(designImages)) picker.refresh();
   e('wa').value = settings.whatsapp || '';
+  e('socialInstagram').value = savedDesign.instagram ?? 'https://www.instagram.com/villamaderarh/';
+  e('socialTikTok').value = savedDesign.tiktok || '';
   e('designFields').disabled = false;
-  if (!frame.hasAttribute('src')) frame.src = './index.html?preview=1&version=gallery41';
+  if (!frame.hasAttribute('src')) frame.src = './index.html?preview=1&version=social42';
   preview();
 }
 
