@@ -41,6 +41,8 @@
       if (url) img.src = url;
       else img.removeAttribute('src');
     }
+    const palette=design.colors||{};
+    for(const [key,fallback] of Object.entries({"pageBg":"#fffdf8","pageText":"#292820","headingColor":"#292820","buttonColor":"#52683c","buttonText":"#ffffff","headerText":"#ffffff","heroTextColor":"#ffffff","panelColor":"#f0eee5","footerColor":"#52683c","footerText":"#ffffff"})){const value=palette[key];document.documentElement.style.setProperty('--vm-'+key,/^#[0-9a-f]{6}$/i.test(value)?value:fallback);}
     const hero = byId('heroSection');
     const catalog = byId('catalogSection');
     if (design.catalogFirst === true) hero.before(catalog);
