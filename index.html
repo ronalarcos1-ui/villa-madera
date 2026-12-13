@@ -100,7 +100,7 @@ button:disabled{opacity:.55;cursor:default}
   <div><h3>Entregas</h3><p id="deliveryInfo">Indícanos tu municipio o barrio para confirmar cobertura, costo de entrega y plazo.</p></div>
   <a id="orderContact" class="quote" href="https://www.instagram.com/villamaderarh/">Consultar por Instagram</a>
 </section>
-<section id="contactSection"><span class="eyebrow">Hablemos de tu proyecto</span><h2>Contacto</h2><p>Solicita información o una cotización personalizada.</p><div style="display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap"><a id="mainContact" class="quote" href="https://www.instagram.com/villamaderarh/">Contactar por Instagram</a><a class="quote" href="https://www.instagram.com/villamaderarh/" target="_blank" rel="noopener noreferrer">Instagram</a><button type="button" class="quote" disabled title="Pendiente de configurar el perfil oficial" style="opacity:.65;cursor:default">TikTok</button></div></section></main><footer><strong>Villa Madera · Ebanistería</strong><div class="footer-links"><a href="#empresa">Empresa</a><a href="#catalogSection">Productos</a><a href="#proyectos" class="projectNav" hidden>Proyectos</a><a href="#servicios">Servicios</a><a href="#contactSection">Contacto</a></div><a id="instagram" href="https://www.instagram.com/villamaderarh/">Instagram · Villa Madera</a></footer>
+<section id="contactSection"><span class="eyebrow">Hablemos de tu proyecto</span><h2>Contacto</h2><p>Solicita información o una cotización personalizada.</p><div style="display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap"><a id="mainContact" class="quote" href="https://www.instagram.com/villamaderarh/">Contactar por Instagram</a><a id="socialInstagramLink" class="quote" href="https://www.instagram.com/villamaderarh/" target="_blank" rel="noopener noreferrer">Instagram</a><a id="socialTikTokLink" class="quote" target="_blank" rel="noopener noreferrer" style="display:none">TikTok</a></div></section></main><footer><strong>Villa Madera · Ebanistería</strong><div class="footer-links"><a href="#empresa">Empresa</a><a href="#catalogSection">Productos</a><a href="#proyectos" class="projectNav" hidden>Proyectos</a><a href="#servicios">Servicios</a><a href="#contactSection">Contacto</a></div><a id="instagram" href="https://www.instagram.com/villamaderarh/">Instagram · Villa Madera</a></footer>
 <a id="contact" class="quote" hidden>WhatsApp</a>
 <dialog id="cartDialog" aria-labelledby="cartTitle">
   <div class="cart-heading">
@@ -308,6 +308,11 @@ function renderCart() {
     : 'Puedes copiar tu cotización y enviarla por Instagram.';
 
   const contact = el('contact');
+  function socialURL(value,domain){try{const u=new URL(value);return u.protocol==='https:'&&(u.hostname===domain||u.hostname.endsWith('.'+domain))&&u.pathname.length>1?u.href:''}catch{return ''}}
+  const ig=socialURL(settings.design?.instagram,'instagram.com')||'https://www.instagram.com/villamaderarh/';
+  const tt=socialURL(settings.design?.tiktok,'tiktok.com');
+  el('instagram').href=ig;el('socialInstagramLink').href=ig;
+  el('socialTikTokLink').style.display=tt?'':'none';if(tt)el('socialTikTokLink').href=tt;else el('socialTikTokLink').removeAttribute('href');
   const contactLink = whatsappLink('Hola, quisiera información sobre los muebles de Villa Madera.');
   contact.href = contactLink || el('instagram').href;
   contact.textContent = contactLink ? 'WhatsApp' : 'Contactar por Instagram';
