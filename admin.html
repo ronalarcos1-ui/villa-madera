@@ -115,7 +115,7 @@ input[type="color"]{height:42px;padding:4px}
     </details>
     <details><summary>Cambiar tipografía y color</summary>
       <label>Tipografía<select id="font"><option value="system">Del sistema</option><option value="serif">Georgia</option><option value="sans">Arial</option></select></label>
-      <label>Color del encabezado<input id="color" type="color"></label>
+      <label>Color del encabezado<input id="color" type="color"></label><label>Paletas prediseñadas<select id="colorPalette"><option value="">Personalizada</option><option value="forest">Bosque natural</option><option value="walnut">Nogal elegante</option><option value="sand">Arena cálida</option><option value="modern">Gris moderno</option></select></label><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px"><label>Fondo de página<input id="pageBg" type="color" value="#fffdf8"></label><label>Texto general<input id="pageText" type="color" value="#292820"></label><label>Títulos<input id="headingColor" type="color" value="#292820"></label><label>Botones<input id="buttonColor" type="color" value="#52683c"></label><label>Texto de botones<input id="buttonText" type="color" value="#ffffff"></label><label>Texto del encabezado<input id="headerText" type="color" value="#ffffff"></label><label>Texto de portada<input id="heroTextColor" type="color" value="#ffffff"></label><label>Fondo de secciones<input id="panelColor" type="color" value="#f0eee5"></label><label>Pie de página<input id="footerColor" type="color" value="#52683c"></label><label>Texto del pie de página<input id="footerText" type="color" value="#ffffff"></label></div>
     </details>
     <details><summary>Organizar secciones</summary>
       <label>Primera sección<select id="sectionOrder"><option value="hero">Portada</option><option value="catalog">Catálogo</option></select></label>
@@ -375,6 +375,7 @@ function collectDesign() {
     whatsapp: e('wa').value,
     design: {
       ...savedDesign,
+      colors: {pageBg:e('pageBg').value,pageText:e('pageText').value,headingColor:e('headingColor').value,buttonColor:e('buttonColor').value,buttonText:e('buttonText').value,headerText:e('headerText').value,heroTextColor:e('heroTextColor').value,panelColor:e('panelColor').value,footerColor:e('footerColor').value,footerText:e('footerText').value},
       instagram: e('socialInstagram').value.trim(),
       tiktok: e('socialTikTok').value.trim(),
       heroTitle: e('heroTitle').value.trim(),
@@ -401,6 +402,17 @@ function loadDesign(settings) {
   e('sectionOrder').value = savedDesign.catalogFirst === true ? 'catalog' : 'hero';
   e('title').value = settings.title || 'Villa Madera';
   e('color').value = settings.color || '#52683c';
+e('pageBg').value = /^#[0-9a-f]{6}$/i.test(savedDesign.colors?.pageBg) ? savedDesign.colors.pageBg : '#fffdf8';
+e('pageText').value = /^#[0-9a-f]{6}$/i.test(savedDesign.colors?.pageText) ? savedDesign.colors.pageText : '#292820';
+e('headingColor').value = /^#[0-9a-f]{6}$/i.test(savedDesign.colors?.headingColor) ? savedDesign.colors.headingColor : '#292820';
+e('buttonColor').value = /^#[0-9a-f]{6}$/i.test(savedDesign.colors?.buttonColor) ? savedDesign.colors.buttonColor : '#52683c';
+e('buttonText').value = /^#[0-9a-f]{6}$/i.test(savedDesign.colors?.buttonText) ? savedDesign.colors.buttonText : '#ffffff';
+e('headerText').value = /^#[0-9a-f]{6}$/i.test(savedDesign.colors?.headerText) ? savedDesign.colors.headerText : '#ffffff';
+e('heroTextColor').value = /^#[0-9a-f]{6}$/i.test(savedDesign.colors?.heroTextColor) ? savedDesign.colors.heroTextColor : '#ffffff';
+e('panelColor').value = /^#[0-9a-f]{6}$/i.test(savedDesign.colors?.panelColor) ? savedDesign.colors.panelColor : '#f0eee5';
+e('footerColor').value = /^#[0-9a-f]{6}$/i.test(savedDesign.colors?.footerColor) ? savedDesign.colors.footerColor : '#52683c';
+e('footerText').value = /^#[0-9a-f]{6}$/i.test(savedDesign.colors?.footerText) ? savedDesign.colors.footerText : '#ffffff';
+e('colorPalette').value='';
   e('logo').value = settings.logo || '';
   e('cover').value = settings.cover || '';
   for (const picker of Object.values(designImages)) picker.refresh();
@@ -408,12 +420,13 @@ function loadDesign(settings) {
   e('socialInstagram').value = savedDesign.instagram ?? 'https://www.instagram.com/villamaderarh/';
   e('socialTikTok').value = savedDesign.tiktok || '';
   e('designFields').disabled = false;
-  if (!frame.hasAttribute('src')) frame.src = './index.html?preview=1&version=social42';
+  if (!frame.hasAttribute('src')) frame.src = './index.html?preview=1&version=colors43';
   preview();
 }
 
 frame.addEventListener('load', preview);
 e('settings').addEventListener('input', preview);
+e('colorPalette').addEventListener('change',()=>{const p={"forest":["#52683c","#fffdf8","#292820","#292820","#52683c","#ffffff","#ffffff","#ffffff","#f0eee5","#52683c","#ffffff"],"walnut":["#513526","#fff8ee","#38271e","#513526","#754b30","#ffffff","#ffffff","#ffffff","#eee0d0","#513526","#ffffff"],"sand":["#806447","#fffaf0","#45372a","#65472d","#806447","#ffffff","#ffffff","#ffffff","#f0e3cf","#806447","#ffffff"],"modern":["#30383c","#f7f8f8","#25292c","#30383c","#40545b","#ffffff","#ffffff","#ffffff","#e8edef","#30383c","#ffffff"]}[e('colorPalette').value];if(!p)return;["color","pageBg","pageText","headingColor","buttonColor","buttonText","headerText","heroTextColor","panelColor","footerColor","footerText"].forEach((id,i)=>e(id).value=p[i]);preview()});
 for (const input of e('settings').querySelectorAll('input, textarea, select')) {
   input.addEventListener('invalid', () => { input.closest('details').open = true; });
 }
